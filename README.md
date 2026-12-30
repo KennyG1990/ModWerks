@@ -35,6 +35,10 @@ unpacked folder. The guides in the ZIP have more on that, on updating and on rem
 - **Your 3D models in the game.** An `.obj` becomes a block or an item. A creature that comes without a walk gets one, made
   for its body: two legs, four or six.
 - **Forms for every field the game reads**, for those who do not like JSON, with an undo for each change.
+- **Rename a thing once, and everything follows:** recipes, drops, patches, texts in every language and C#. What already stands
+  in your worlds goes on under the new name.
+- **Move and shape by hand.** Drag a block or a creature along its arrows, and pull a block's boxes into form.
+- **See what your mod costs:** what it takes of each server tick and of each picture, part by part.
 - **Several mods in one world,** also when one needs another.
 - **Breakpoints** in VS Code, Windsurf, Cursor and Antigravity, in the running game.
 - **It looks after your world.** When a mod fails while it joins, the world goes back to how it was.

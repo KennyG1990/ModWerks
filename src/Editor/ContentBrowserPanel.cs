@@ -162,9 +162,16 @@ namespace VsLive.Editor
                 main.ContentCopyVanillaButton.IsEnabled = CanCloneVanillaItem(row?.Item);
             if (main.ContentDuplicateButton != null)
                 main.ContentDuplicateButton.IsEnabled = hasRow && !isVanilla && isJson && inAssets;
+            if (main.ContentRenameButton != null)
+                main.ContentRenameButton.IsEnabled = !isVanilla && CanRename(row?.Item.Kind, row?.Item.Path);
             if (main.ContentDeleteButton != null)
                 main.ContentDeleteButton.IsEnabled = hasRow && !isVanilla && inAssets;
         }
+
+        internal static bool CanRename(string kind, string path) =>
+            kind is "block" or "item" or "creature" or "shape" or "texture" or "sound" && path?.StartsWith("assets/", StringComparison.OrdinalIgnoreCase) == true;
+
+        internal string SelectedModAsset => (main.ContentList?.SelectedItem as ContentRow)?.Item is { Source: "mod" } item ? item.Path : null;
 
         internal object ContentBrowserState() => new
         {
@@ -236,7 +243,7 @@ namespace VsLive.Editor
 
             try
             {
-                var res = ContentBrowserService.CopyVanillaAssetToMod(main.paths.ModDir, main.paths.GameDir, item.Path, targetCode, main.Inspector.assetHistory);
+                var res = ContentBrowserService.CopyVanillaAssetToMod(main.paths.ModDir, main.paths.GameDir, item.Path, targetCode, main.Inspector.assetHistory, main.paths.DataPath);
                 var resNode = System.Text.Json.JsonSerializer.SerializeToNode(res);
                 var relPath = resNode?["path"]?.GetValue<string>();
                 main.Inspector.InvalidateAssetCodeCache();
@@ -263,7 +270,7 @@ namespace VsLive.Editor
 
             try
             {
-                var res = ContentBrowserService.DuplicateModAsset(main.paths.ModDir, row.Item.Path, targetCode, main.Inspector.assetHistory);
+                var res = ContentBrowserService.DuplicateModAsset(main.paths.ModDir, row.Item.Path, targetCode, main.Inspector.assetHistory, main.paths.DataPath);
                 var resNode = System.Text.Json.JsonSerializer.SerializeToNode(res);
                 var relPath = resNode?["path"]?.GetValue<string>();
                 main.Inspector.InvalidateAssetCodeCache();
@@ -284,8 +291,11 @@ namespace VsLive.Editor
         internal void ContentDelete_Click(object sender, RoutedEventArgs e)
         {
             if (main.ContentList?.SelectedItem is not ContentRow row || row.Item.Source != "mod") return;
+            var named = StillNamed(row.Item.Path);
             var confirm = MessageBox.Show(main,
-                $"Delete '{row.Item.Path}' from {main.paths.ModName}?",
+                $"Delete '{row.Item.Path}' from {main.paths.ModName}?" + (named.Length == 0 ? "" :
+                    $"\n\n{named.Length} place{(named.Length == 1 ? " names" : "s name")} it and would point to nothing:\n" +
+                    string.Join("\n", named.Take(8)) + (named.Length > 8 ? $"\n… and {named.Length - 8} more" : "")),
                 "Delete Mod Asset",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -293,7 +303,7 @@ namespace VsLive.Editor
 
             try
             {
-                ContentBrowserService.DeleteModAsset(main.paths.ModDir, row.Item.Path, confirm: true);
+                Delete(row.Item.Path, confirm: true);
                 main.Inspector.InvalidateAssetCodeCache();
                 main.Files.RefreshFileTreePreservingSelection();
                 main.Problems.RefreshDoctorProblems();
@@ -305,6 +315,14 @@ namespace VsLive.Editor
             {
                 main.SetStatus("Delete failed: " + ex.Message, "Bad");
             }
+        }
+
+        /// <summary>Deletes a file of the mod, and with it what could have been undone in it.</summary>
+        object Delete(string path, bool confirm)
+        {
+            var told = ContentBrowserService.DeleteModAsset(main.paths.ModDir, path, confirm);
+            main.Inspector.assetHistory.Forget(AssetModel.SafeResolveInside(main.paths.ModDir, path));
+            return told;
         }
 
         internal string PromptForCode(string title, string prompt, string defaultValue)
@@ -374,7 +392,7 @@ namespace VsLive.Editor
                 ?? throw new ArgumentException("new_code is required.");
             bool openInInspector = obj["open_in_inspector"]?.GetValue<bool>() ?? obj["openInInspector"]?.GetValue<bool>() ?? true;
 
-            var res = ContentBrowserService.CopyVanillaAssetToMod(main.paths.ModDir, main.paths.GameDir, vanillaPath, newCode, main.Inspector.assetHistory);
+            var res = ContentBrowserService.CopyVanillaAssetToMod(main.paths.ModDir, main.paths.GameDir, vanillaPath, newCode, main.Inspector.assetHistory, main.paths.DataPath);
             var resNode = System.Text.Json.JsonSerializer.SerializeToNode(res)?.AsObject();
             var relPath = resNode?["path"]?.GetValue<string>();
             main.Inspector.InvalidateAssetCodeCache();
@@ -396,7 +414,7 @@ namespace VsLive.Editor
                 ?? throw new ArgumentException("new_code is required.");
             bool openInInspector = obj["open_in_inspector"]?.GetValue<bool>() ?? obj["openInInspector"]?.GetValue<bool>() ?? true;
 
-            var res = ContentBrowserService.DuplicateModAsset(main.paths.ModDir, relPath, newCode, main.Inspector.assetHistory);
+            var res = ContentBrowserService.DuplicateModAsset(main.paths.ModDir, relPath, newCode, main.Inspector.assetHistory, main.paths.DataPath);
             var resNode = System.Text.Json.JsonSerializer.SerializeToNode(res)?.AsObject();
             var newRelPath = resNode?["path"]?.GetValue<string>();
             main.Inspector.InvalidateAssetCodeCache();
@@ -409,6 +427,14 @@ namespace VsLive.Editor
             return res;
         }
 
+        /// <summary>The places that certainly name an asset, for whoever is about to delete it.</summary>
+        string[] StillNamed(string path)
+        {
+            if (!CanRename(AssetModel.ClassifyAsset(path), path.Replace('\\', '/'))) return Array.Empty<string>();
+            try { return main.Renames.Find(path).Uses.Where(u => u.Certain && u.Why == null && u.Path != path).Select(u => $"{u.Path}:{u.Line}").Distinct().ToArray(); }
+            catch (Exception e) when (RenamePanel.Expected(e)) { return Array.Empty<string>(); }   // a file that cannot be read can still go
+        }
+
         public object DeleteAsset(JsonNode body)
         {
             var obj = body as JsonObject ?? throw new ArgumentException("JSON object body expected.");
@@ -416,7 +442,9 @@ namespace VsLive.Editor
                 ?? throw new ArgumentException("Asset path is required.");
             bool confirm = obj["confirm"]?.GetValue<bool>() ?? false;
 
-            var res = ContentBrowserService.DeleteModAsset(main.paths.ModDir, relPath, confirm);
+            var named = confirm ? StillNamed(relPath) : Array.Empty<string>();
+            var res = System.Text.Json.JsonSerializer.SerializeToNode(Delete(relPath, confirm));
+            res["still_named"] = new JsonArray(named.Take(100).Select(n => (JsonNode)n).ToArray());
             main.Inspector.InvalidateAssetCodeCache();
             main.Files.RefreshFileTreePreservingSelection();
             main.Problems.RefreshDoctorProblems();

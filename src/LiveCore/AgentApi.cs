@@ -189,6 +189,9 @@ namespace VsLive
                 return Json(404, new { error = $"no route {method} {path}", routes = Checks.Commands.Help(Checks.Commands.Game) });
             if (Checks.Commands.Refusal(route, body, q.Keys) is string refused) throw new ApiError(400, refused);
             if (method == "POST" && path != "/quit") ModHost.CheckRunning();
+            // Refused before it begins: the server's half of it would be done, and done once more by whoever asks again.
+            if (route.Player) GameAccess.NotWhileLoading();
+            GameAccess.AsPlayer.Value = route.Player;   // and what takes longer is asked again on the game's thread
             switch (route.Name)
             {
                 case "GET /status": return Ok(Status());
@@ -209,6 +212,7 @@ namespace VsLive
                 case "GET /block": return Ok(await GetBlock(new BlockPos(QInt(q, "x"), QInt(q, "y"), QInt(q, "z")),
                     q.GetValueOrDefault("condition_world")));
                 case "POST /block": return Ok(await SetBlock(body));
+                case "POST /world/move": return Ok(await MovePlaced(body));
                 case "POST /block/break": return Ok(await BreakBlock(body));
                 case "POST /interact": return Ok(await Interact(body));
                 case "POST /craft": return Ok(await Craft(body));
@@ -313,7 +317,7 @@ namespace VsLive
                         placement = q.ContainsKey("placement") ? await GameAccess.OnServer(Placement) : null,
                     });
                 case "POST /entity/place": return Ok(await GameAccess.OnServer(sapi => Place(sapi, body)));
-                case "POST /entity/spawn": return Ok(await GameAccess.OnServer(sapi => SpawnEntity(sapi, body)));
+                case "POST /entity/spawn": return Ok(await Spawned(body));
                 case "POST /entity/respawn": return Ok(await RespawnEntity(body));
                 case "POST /entity/remove":
                     long rid = (long)Need(body, "id");
@@ -339,6 +343,7 @@ namespace VsLive
                 case "POST /viewport": return Ok(await SetViewport(body));
                 case "GET /debug/overlay": return Ok(await GameAccess.OnClient(_ => DebugOverlayRenderer.StateSnapshot()));
                 case "POST /debug/overlay": return Ok(await SetDebugOverlay(body));
+                case "POST /cost": return Ok(await Costs.Measure(body));
                 case "POST /click": return Ok(await DispatchClick(body));
                 case "POST /key": return Ok(await DispatchKey(body));
                 case "GET /select": return Ok(await GetSelect());
@@ -393,7 +398,7 @@ namespace VsLive
         {
             var capi = GameAccess.Client;
             var sapi = GameAccess.Server;
-            string phase = capi == null ? (sapi != null ? "server only" : GameAccess.ClientWorld != null ? "no world" : "starting") : GameAccess.InWorld ? "in world" : "loading";
+            string phase = GameAccess.IsLeaving ? "loading" : capi == null ? (sapi != null ? "server only" : GameAccess.ClientWorld != null ? "no world" : "starting") : GameAccess.InWorld ? "in world" : "loading";
             string world = null;
             try { world = sapi?.WorldManager?.SaveGame?.WorldName; } catch { }
             bool? paused = null;
@@ -455,6 +460,7 @@ namespace VsLive
                 mod = m.Name,
                 src = m.SrcDir,
                 inWorld = m.InWorld,
+                hasCode = !m.NoCode,
                 bound = m.IsBound,
                 generation = m.Gen,
                 build = m.BuildNumber,
@@ -671,17 +677,22 @@ namespace VsLive
                 });
             }
 
+            await GameAccess.Drawn();
             return new { yaw = res.yawDeg, pitch = res.pitchDeg };
         }
 
         static async Task<object> SetViewport(JsonNode body)
         {
+            // The editor's answer to a box that was dragged here, when it could not write it.
+            if (Str(body, "box_refused") is { } why) return await GameAccess.OnClient(capi => Handles.BoxRefused(capi, why));
             string cameraMode = Str(body, "cameraMode") ?? Str(body, "camera_mode");
             bool movePlayer = Bool(body, "movePlayerToCamera", false) || Bool(body, "move_player_to_camera", false);
             if (!movePlayer)
             {
-                return await GameAccess.OnClient(capi =>
-                    ViewportControl.Set(capi, Str(body, "mode"), body?["camera"], local: false, fly: body?["fly"], cameraMode: cameraMode));
+                var set = await GameAccess.OnClient(capi =>
+                    ViewportControl.Set(capi, Str(body, "mode"), body?["camera"], local: false, fly: body?["fly"], cameraMode: cameraMode, handles: Str(body, "handles")));
+                bool turned = Str(body, "mode") != null || cameraMode != null || body?["camera"] != null || body?["fly"] != null;
+                return turned ? await OnScreen(set) : set;
             }
 
             var cam = await GameAccess.OnClient(capi =>
@@ -709,7 +720,7 @@ namespace VsLive
             }
 
             var targetMode = Str(body, "mode") ?? "free";
-            return await GameAccess.OnClient(capi =>
+            return await OnScreen(await GameAccess.OnClient(capi =>
             {
                 var pe = capi.World?.Player?.Entity;
                 if (pe != null)
@@ -720,7 +731,19 @@ namespace VsLive
                     pe.Pos.Pitch = cam.pitch;
                 }
                 return ViewportControl.Set(capi, targetMode, null, local: false, preserveLookOnResume: true, cameraMode: cameraMode);
-            });
+            }));
+        }
+
+        /// <summary>
+        /// The view once the game has drawn it. A click goes to what the last picture showed, so whoever turns the camera and
+        /// clicks would hit something else as long as the old picture stands, which is seconds on a crowded computer.
+        /// </summary>
+        /// <param name="set">What was true when it was set. The answer when the world is left meanwhile: it was done all the same.</param>
+        static async Task<object> OnScreen(object set)
+        {
+            await GameAccess.Drawn();
+            try { return await GameAccess.OnClient(ViewportControl.State); }
+            catch (ApiError) { return set; }
         }
 
         /// <summary>
@@ -1987,6 +2010,7 @@ namespace VsLive
                     ViewportControl.Current.ToString().ToLowerInvariant(),
                     id);
                 ViewportControl.RecordSelection(payload);
+                await GameAccess.OnClient(_ => { Handles.Pick(id); return 0; });
                 return payload;
             }
 
@@ -2000,6 +2024,7 @@ namespace VsLive
                     ViewportControl.Current.ToString().ToLowerInvariant(),
                     bx, by, bz);
                 ViewportControl.RecordSelection(payload);
+                await GameAccess.OnClient(_ => { Handles.Pick(new BlockPos(bx, by, bz)); return 0; });
                 return payload;
             }
 
@@ -2354,7 +2379,7 @@ namespace VsLive
             if (api.World.LoadedEntities.Values.Any(e => e.Pos.Dimension == 0 && e.CollisionBox != null &&
                 box.Intersects(e.CollisionBox, e.Pos.X - x, e.Pos.Y - p.Y, e.Pos.Z - z)))
                 throw new ApiError(409, "That space is occupied. Face an empty spot.");
-            return SpawnEntity(api, type, x, p.Y, z);
+            return SpawnEntity(api, type, x, p.Y, z, out _);
         }
 
         sealed record RespawnRecord(long? oldId, long id, string code, string cls, string asm, double x, double y, double z);
@@ -2640,14 +2665,33 @@ namespace VsLive
             return new { ok = true, selectedClass = classCode, initializeGear, server, client };
         }
 
-        static object SpawnEntity(ICoreServerAPI sapi, JsonNode body)
+        /// <summary>
+        /// Answers when the creature stands at its place in the player's view, too. The engine slides a new one in from the world's zero
+        /// point during its first tenth of a second there, and a click in that moment goes through where it will be.
+        /// </summary>
+        static async Task<object> Spawned(JsonNode body)
+        {
+            long id = 0;
+            var made = await GameAccess.OnServer(sapi => SpawnEntity(sapi, body, out id));
+            // At three looks a tenth of a second apart. One that is too far away for the player's view never comes.
+            for (int there = 0, looks = 0; there < 3 && looks < 20 && GameAccess.Client != null; looks++)
+            {
+                await Task.Delay(100);
+                bool near = await GameAccess.OnClient(capi => GameAccess.Server?.World.GetEntityById(id) is not { } real
+                    || capi.World.LoadedEntities.TryGetValue(id, out var seen) && seen.Pos.DistanceTo(real.Pos) < 4);
+                there = near ? there + 1 : 0;
+            }
+            return made;
+        }
+
+        static object SpawnEntity(ICoreServerAPI sapi, JsonNode body, out long id)
         {
             var code = Str(body, "code") ?? throw new ApiError(400, "code is required, e.g. livespike:livecritter");
             var type = sapi.World.GetEntityType(new AssetLocation(code)) ?? throw new ApiError(404, $"no entity type {code} in this world");
-            return SpawnEntity(sapi, type, Need(body, "x"), Need(body, "y"), Need(body, "z"));
+            return SpawnEntity(sapi, type, Need(body, "x"), Need(body, "y"), Need(body, "z"), out id);
         }
 
-        static object SpawnEntity(ICoreServerAPI sapi, EntityProperties type, double x, double y, double z)
+        static object SpawnEntity(ICoreServerAPI sapi, EntityProperties type, double x, double y, double z, out long id)
         {
             var code = type.Code.ToString();
             var map = sapi.World.BlockAccessor;
@@ -2661,7 +2705,7 @@ namespace VsLive
             sapi.World.SpawnEntity(e);
             if (e.EntityId <= 0 || sapi.World.GetEntityById(e.EntityId) != e)
                 throw new ApiError(409, $"the server refused to spawn {code}");
-            return new { id = e.EntityId, code, cls = e.GetType().Name, asm = LiveMod.BuildOf(e.GetType().Assembly) };
+            return new { id = id = e.EntityId, code, cls = e.GetType().Name, asm = LiveMod.BuildOf(e.GetType().Assembly) };
         }
 
         static async Task<object> SetBlock(JsonNode body)
@@ -2676,6 +2720,35 @@ namespace VsLive
                 if (block.EntityClass != null && ba.GetBlockEntity(pos) == null) ba.SpawnBlockEntity(block.EntityClass, pos);
                 return new { placed = block.Code.ToString(), x = pos.X, y = pos.Y, z = pos.Z };
             });
+        }
+
+        static async Task<object> MovePlaced(JsonNode body)
+        {
+            if (Bool(body, "undo", false)) return (await await GameAccess.OnServer(PlacedMoves.Undo)).Told;
+            double? x = Dbl(body, "to_x"), y = Dbl(body, "to_y"), z = Dbl(body, "to_z");
+            if (LngOpt(body, "id") is { } id)
+            {
+                float? yaw = Dbl(body, "yaw") is { } turn ? (float)(turn * GameMath.DEG2RAD) : null;
+                if (x == null && y == null && z == null)
+                {
+                    if (yaw == null) throw new ApiError(400, "Say where to: to_x, to_y and to_z, or yaw to turn it where it stands.");
+                    return await GameAccess.OnServer(sapi => PlacedMoves.Creature(sapi, id, null, yaw));
+                }
+                var to = new Vec3d(Need(body, "to_x"), Need(body, "to_y"), Need(body, "to_z"));
+                return await GameAccess.OnServer(sapi => PlacedMoves.Creature(sapi, id, to, yaw));
+            }
+            var from = new BlockPos((int)Need(body, "x"), (int)Need(body, "y"), (int)Need(body, "z"));
+            var target = new BlockPos((int)Need(body, "to_x"), (int)Need(body, "to_y"), (int)Need(body, "to_z"));
+            return await await GameAccess.OnServer(sapi => PlacedMoves.Block(sapi, from, target));
+        }
+
+        /// <summary>Picks the block at its new place, for the arrows and for the editor, as a click on it would.</summary>
+        internal static async Task SelectPlaced(BlockPos at)
+        {
+            var payload = await BuildBlockSelectionAsync(Interlocked.Increment(ref ViewportControl.SelectionSeq), ViewportControl.Current.ToString().ToLowerInvariant(), at.X, at.Y, at.Z);
+            ViewportControl.RecordSelection(payload);
+            await GameAccess.OnClient(_ => { Handles.Pick(at); return 0; });
+            LiveCore.Log("SELECTED " + JsonSerializer.Serialize(payload, json));
         }
 
         // Right-clicks a block as the player, on the server side.
@@ -3497,6 +3570,7 @@ namespace VsLive
         {
             if (GameAccess.InWorld)
                 throw new ApiError(409, "Cannot use Create World customize controls while already in a world.");
+            GameAccess.NotWhileLoading();
             return await GameAccess.OnScreenManager(smObj =>
             {
                 var sm = smObj as Vintagestory.Client.ScreenManager ?? throw new ApiError(409, "ScreenManager unavailable.");
@@ -4081,6 +4155,7 @@ namespace VsLive
             Vintagestory.API.Client.MouseEvent ev,
             bool isDown)
         {
+            if (ViewportControl.AgentButton(cm, ev, isDown)) return true;
             var eventApi = cm.api?.Event as Vintagestory.Client.NoObf.ClientEventAPI;
             if (eventApi != null)
             {

@@ -60,6 +60,7 @@ namespace VsLive
         {
             var trees = new List<SyntaxTree>();
             var files = SavedFiles(folder, trees);
+            if (NoCode) return files;
             var snapshot = current.WithReferences(References()).RemoveAllSyntaxTrees().AddSyntaxTrees(trees);
             using var output = File.Create(Path.Combine(folder, Name + ".dll"));
             var result = snapshot.Emit(output);
@@ -123,6 +124,7 @@ namespace VsLive
             {
                 var mods = All.Where(m => m.InWorld && m.IsBound).ToList();
                 if (mods.Count < 2) throw new InvalidDataException("Open at least two mods together first.");
+                if (mods.Select(m => m.OtherKindNow()).FirstOrDefault(why => why != null) is { } otherKind) throw new InvalidDataException(otherKind);
                 var available = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string id in new[] { "game", "creative", "survival" }) available[id] = GameVersion.ShortGameVersion;
                 inputs = mods.Select(m => new ComparisonInput(m)).ToArray();

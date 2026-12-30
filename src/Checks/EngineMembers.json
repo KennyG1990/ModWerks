@@ -71,9 +71,10 @@
   {
     "feature": "Joining a mod to an open world",
     "core": false,
-    "files": ["ModJoin.cs", "HeldTimers.cs"],
+    "files": ["ModJoin.cs", "HeldMod.cs"],
     "members": {
       "Vintagestory.Client.NoObf.ClientEventAPI": ["BlockTexturesLoaded", "LevelFinalize", "PlayerEntitySpawn", "PlayerJoin"],
+      "Vintagestory.Client.NoObf.ClientEventManager": ["TriggerRenderStage(*)", "game"],
       "Vintagestory.Client.NoObf.NetworkAPI": ["HandleChannelsPacket(*)", "HandleCustomPacket(*)", "HandleCustomUdpPacket(*)", "earlyPackets", "earlyUdpPackets", "serverChannelsReceived"],
       "Vintagestory.Common.EventManager": ["DelayedCallbacksBlock", "DelayedCallbacksEntity", "GameTickListenersBlock", "GameTickListenersEntity", "SingleDelayedCallbacksBlock", "TriggerGameTick(*)", "TriggerGameTickDebug(*)"],
       "Vintagestory.Common.ModLoader": ["TryRunModPhase(*)", "enabledSystems", "loadedMods"],
@@ -92,6 +93,16 @@
       "Vintagestory.Server.ChunkServerThread": ["gameDatabase"],
       "Vintagestory.Server.ServerMain": ["Systems", "chunkThread"],
       "Vintagestory.Server.ServerSystemAutoSaveGame": ["doAutoSave(*)"]
+    }
+  },
+  {
+    "feature": "Renames in the open world",
+    "core": false,
+    "files": ["LiveRenames.cs"],
+    "members": {
+      "Vintagestory.Server.ServerMain": ["SaveGameData", "LoadEntity(*)"],
+      "Vintagestory.Server.ServerSystem": ["server"],
+      "Vintagestory.Server.ServerSystemRemapperAssistant": ["AutoRemapBlocksAndItems(*)", "OnFinalizeAssets(*)"]
     }
   },
   {
@@ -312,6 +323,38 @@
       "Vintagestory.Client.ScreenManager": ["Render(float)"],
       "Vintagestory.GameContent.EntityPlayerShapeRenderer": ["IsSelf", "ModelMat", "determineRenderMode(*)", "getAboveHeadPosition(*)", "loadModelMatrixForPlayer(*)", "renderMode"],
       "Vintagestory.GameContent.EntityShapeRenderer": ["getAboveHeadPosition(*)", "loadModelMatrix(*)"]
+    }
+  },
+  {
+    "feature": "What a mod costs",
+    "core": false,
+    "files": ["Costs.cs"],
+    "members": {
+      "Vintagestory.API.Client.GuiDialog": ["OnRenderGUI(float)"],
+      "Vintagestory.API.Client.IRenderer": ["OnRenderFrame(*)"],
+      "Vintagestory.API.Common.AnimationManager": ["entity"],
+      "Vintagestory.API.Common.Block": ["OnServerGameTick(*)"],
+      "Vintagestory.API.Common.Entities.Entity": ["OnGameTick(float)"],
+      "Vintagestory.API.Common.Entities.EntityBehavior": ["OnGameTick(float)"],
+      "Vintagestory.API.Common.Entities.EntityRenderer": ["BeforeRender(float)", "DoRender2D(float)", "DoRender3DAfterOIT(float, bool)", "DoRender3DOpaque(float, bool)", "DoRender3DOpaqueBatched(float, bool)"],
+      "Vintagestory.API.Common.Entities.IPhysicsTickable": ["AfterPhysicsTick(float)", "OnPhysicsTick(float)"],
+      "Vintagestory.API.Common.IAiTask": ["ContinueExecute(float)", "ShouldExecute()", "StartExecute()"],
+      "Vintagestory.API.Common.IAnimationManager": ["OnClientFrame(float)"],
+      "Vintagestory.Client.NoObf.ClientEventManager": ["TriggerRenderStage(*)"],
+      "Vintagestory.Client.NoObf.ClientMain": ["ExecuteMainThreadTasks(*)"],
+      "Vintagestory.Client.NoObf.ClientPlatformWindows": ["window_RenderFrame(*)"],
+      "Vintagestory.Client.NoObf.ClientSystemEntities": ["OnGameTick(*)"],
+      "Vintagestory.Client.NoObf.GuiManager": ["OnRenderFrameGUI(*)"],
+      "Vintagestory.Client.NoObf.SystemRenderEntities": ["OnBeforeRender(*)", "OnRenderAfterOIT(*)", "OnRenderFrame2D(*)", "OnRenderFrameShadows(*)", "OnRenderOpaque3D(*)"],
+      "Vintagestory.Common.EventManager": ["GameTickListenersBlock", "GameTickListenersEntity", "TriggerGameTick(*)", "TriggerGameTickDebug(*)"],
+      "Vintagestory.Common.GameTickListener": ["OnTriggered(*)"],
+      "Vintagestory.Common.GameTickListenerBlock": ["OnTriggered(*)"],
+      "Vintagestory.GameContent.AiTaskManager": ["ProcessRunningTasks(*)", "StartNewTasks(*)"],
+      "Vintagestory.Server.PhysicsManager": ["DoFirstPhysicsTick(*)", "DoWork(*)", "SendPositionsForNonTickableEntities(*)", "ServerTick(*)"],
+      "Vintagestory.Server.ServerMain": ["Process(*)", "ProcessMainThreadTasks(*)"],
+      "Vintagestory.Server.ServerSystem": ["OnServerTick(float)"],
+      "Vintagestory.Server.ServerSystemBlockSimulation": ["OnServerTick(*)"],
+      "Vintagestory.Server.ServerSystemEntitySimulation": ["TickEntities(*)"]
     }
   },
   {

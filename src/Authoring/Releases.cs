@@ -1007,7 +1007,8 @@ namespace VsLive.Authoring
             }
 
             bool modInList = loadedMods.Any(m => string.Equals(m, pkgSummary.ModId, StringComparison.OrdinalIgnoreCase));
-            bool modInitLogged = mainLog.Contains($"Mod '{pkgSummary.FileName}' ({pkgSummary.ModId}):", StringComparison.OrdinalIgnoreCase);
+            // The game names the file of a mod only where it lists the mod's systems, and one without code has none.
+            bool modInitLogged = pkgSummary.Type != "code" || mainLog.Contains($"Mod '{pkgSummary.FileName}' ({pkgSummary.ModId}):", StringComparison.OrdinalIgnoreCase);
             bool runGameReached = mainLog.Contains("Entering runphase RunGame", StringComparison.Ordinal);
             bool cleanShutdown = mainLog.Contains("Stopped the server!", StringComparison.Ordinal);
 

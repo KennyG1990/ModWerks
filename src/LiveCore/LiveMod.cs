@@ -66,8 +66,11 @@ namespace VsLive
         internal void CheckStagedCode()
         {
             lock (gate)
-                if (rebuildUnfinished || current == null || CodeChanges().Count != 0)
+            {
+                if (OtherKindNow() is { } otherKind) throw new ApiError(409, otherKind);
+                if (rebuildUnfinished || !Compiled || CodeChanges().Count != 0)
                     throw new ApiError(409, $"Apply or repair pending code in {Name} before reloading the world.");
+            }
         }
 
         // What the agent API reports about live edits, for the mod opened last.
@@ -104,8 +107,11 @@ namespace VsLive
             {
                 mod.srcDir = src;
                 mod.RefreshManifestMeta();
-                if (mod.current == null) mod.Compile();
-                else if (!mod.InWorld) mod.CopyAssets(DateTime.UtcNow.AddSeconds(5));
+                bool was = mod.NoCode;
+                mod.NoCode = Checks.ModDoctor.HasNoCode(src) == true;
+                if (mod.NoCode) mod.Stage(first: !was);
+                else if (mod.current == null) mod.Compile();
+                else if (was || !mod.InWorld) mod.CopyAssets(DateTime.UtcNow.AddSeconds(5));
             }
             return mod;
         }
@@ -165,8 +171,11 @@ namespace VsLive
         public string ModId { get; private set; }
         public string SrcDir => srcDir;
         public string OutDir => outDir;
-        public bool Compiled => current != null;
-        public bool IsBound => loaded != null;
+        /// <summary>A mod without code. It is what it was when it was opened, because the game decides that when it loads the mod.</summary>
+        public bool NoCode { get; private set; }
+        public bool Compiled => NoCode || current != null;
+        /// <summary>The game plays it: it has its assembly, or, without code, its files.</summary>
+        public bool IsBound => NoCode ? InWorld || LiveCore.IsJoinMode : loaded != null;
         public bool InWorld => watcher != null;
         public int Gen => generation;
         public int Build => build;
@@ -174,8 +183,8 @@ namespace VsLive
         public string LastMode => lastMode;
         public IReadOnlyList<string> LastReasons => lastReasons;
         internal Assembly Loaded => loaded;
-        public string ActiveDllPath => activeDllPath;
-        public string ActivePdbPath => activePdbPath;
+        public string ActiveDllPath => NoCode ? null : activeDllPath;
+        public string ActivePdbPath => NoCode ? null : activePdbPath;
         public string Outcome_ { get; private set; } = "no edits yet";
         public IReadOnlyList<string> Errors { get; private set; } = Array.Empty<string>();
         public DateTime OutcomeAt { get; private set; }
@@ -201,6 +210,7 @@ namespace VsLive
             lock (gate)
             {
                 if (InWorld) throw new InvalidOperationException("The mod is already active.");
+                retryJoin |= !NoCode || loaded != null;
                 if (loaded != null) Retire(loaded);
                 loaded = null;
                 current = emitted = null;
@@ -208,7 +218,6 @@ namespace VsLive
                 knownTypeCount = 0;
                 endedCallbacks.Clear();
                 pendingCache = null;
-                retryJoin = true;
             }
         }
         Assembly pending;               // a rebuild's assembly while the engine takes it on
@@ -301,6 +310,33 @@ namespace VsLive
             if (rel.StartsWith("..") || slash <= 0) return null;
             return new Vintagestory.API.Common.AssetLocation(rel[..slash].ToLowerInvariant(), rel[(slash + 1)..].ToLowerInvariant());
         }
+
+        /// <summary>A mod without code: its files are all there is.</summary>
+        void Stage(bool first)
+        {
+            if (InWorld && !first) return;
+            var until = DateTime.UtcNow.AddSeconds(BuildPatience);
+            Directory.CreateDirectory(outDir);
+            CopyAssets(until);
+            // Of a time when it had code. The game leaves it out, but says so at every start. While this engine has that build
+            // or has loaded the file, it stays: the code may come back, and nobody can delete a loaded file.
+            if (current == null && !retryJoin)
+                foreach (var old in new[] { ".dll", ".pdb" }.Select(ext => Path.Combine(outDir, Name + ext)).Where(File.Exists))
+                    FileHolders.DeleteWhenFree(old, until);
+            lastMode = "no code";
+            lastReasons = Array.Empty<string>();
+            if (!first) return;
+            Outcome("no edits yet");
+            Log($"{Name} has no code; its files are in {outDir}");
+        }
+
+        /// <summary>
+        /// The game decides whether a mod has code when it loads the mod, so that cannot change under one that is played. What to
+        /// do when its files say otherwise now, or null.
+        /// </summary>
+        internal string OtherKindNow() => Checks.ModDoctor.HasNoCode(srcDir) is not { } none || none == NoCode ? null
+            : NoCode ? $"{Name} has code now, and is in this world as a mod without. Press Stop, then Play, and it is loaded with its code."
+            : $"{Name} has no code any more, and is in this world as a mod with code. Press Stop, then Play, and it is loaded without.";
 
         void Compile()
         {
@@ -414,7 +450,7 @@ namespace VsLive
         {
             lock (gate)
             {
-                if (watcher != null || current == null) return;
+                if (watcher != null || !Compiled) return;
                 CopyAssets(DateTime.UtcNow.AddSeconds(5));
                 StartWatcher();
                 QueueApplyOnSave();
@@ -1428,7 +1464,7 @@ namespace VsLive
                     var peer = peers.FirstOrDefault(m => !ReferenceEquals(m, this) &&
                         (string.Equals(m.ModId, depId, StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(m.Name, depId, StringComparison.OrdinalIgnoreCase)));
-                    if (peer != null)
+                    if (peer is { NoCode: false })
                     {
                         var dll = !string.IsNullOrWhiteSpace(peer.ActiveDllPath) && File.Exists(peer.ActiveDllPath)
                             ? peer.ActiveDllPath

@@ -36,6 +36,8 @@ namespace VsLive.Editor
         internal readonly WorldPanel World;
         internal readonly ReleasePanel Release;
         internal readonly ProblemsPanel Problems;
+        internal readonly CostPanel Cost;
+        internal readonly RenamePanel Renames;
         internal readonly UiDriver Ui;
 
         public MainWindow()
@@ -61,6 +63,8 @@ namespace VsLive.Editor
             World = new(this);
             Release = new(this);
             Problems = new(this);
+            Cost = new(this);
+            Renames = new(this);
             Ui = new(this);
             InitializeComponent();
             PreviewMouseDown += MainWindow_PreviewMouseDown;
@@ -125,6 +129,7 @@ namespace VsLive.Editor
             root = paths.Root,
             gameRunning = Game.session != null && !Game.session.HasExited,
             gameInViewport = Game.viewport != null,
+            waitsFor = Game.waitsFor,
             mode = Game.IsJoinSession ? "join" : "singleplayer",
             joinAddress = Game.activeJoinAddress,
             Game.viewportMode,
@@ -162,17 +167,19 @@ namespace VsLive.Editor
         };
         Task<object> EditorApi.IHost.Package(string mod) => Release.PackageModAsync(mod);
 
-        byte[] EditorApi.IHost.Screenshot(int maxWidth)
+        byte[] EditorApi.IHost.Screenshot(int maxWidth, bool dialog)
         {
-            UpdateLayout();
-            double w = ActualWidth > 0 ? ActualWidth : Width;
-            double h = ActualHeight > 0 ? ActualHeight : Height;
-            var dpi = VisualTreeHelper.GetDpi(this);
+            FrameworkElement window = dialog ? Ui.InFront() : this;
+            window.UpdateLayout();
+            if (dialog && VisualTreeHelper.GetChildrenCount(window) > 0 && VisualTreeHelper.GetChild(window, 0) is FrameworkElement inside) window = inside;   // without the frame, which Windows draws
+            double w = window.ActualWidth > 0 ? window.ActualWidth : window.Width;
+            double h = window.ActualHeight > 0 ? window.ActualHeight : window.Height;
+            var dpi = VisualTreeHelper.GetDpi(window);
             int pxW = Math.Max(1, (int)Math.Round(w * dpi.DpiScaleX));
             int pxH = Math.Max(1, (int)Math.Round(h * dpi.DpiScaleY));
             var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
                 pxW, pxH, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-            rtb.Render(this);
+            rtb.Render(window);
             System.Windows.Media.Imaging.BitmapSource source = rtb;
             if (maxWidth > 0 && pxW > maxWidth)
             {
@@ -211,6 +218,13 @@ namespace VsLive.Editor
 
         protected override async void OnClosing(CancelEventArgs e)
         {
+            if (Game.Waiting)
+            {
+                e.Cancel = true;
+                await Game.CallOff();
+                await Dispatcher.InvokeAsync(() => { if (Game.session == null) Close(); });
+                return;
+            }
             // The game window lives inside this one: close the game first so it can save.
             if (Game.closingAfterStop || Game.stopping || (Game.session == null && !PlayButton.IsEnabled))
             {

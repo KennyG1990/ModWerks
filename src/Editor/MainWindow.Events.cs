@@ -20,6 +20,8 @@ namespace VsLive.Editor
         void ContentList_DoubleClick(object sender, MouseButtonEventArgs e) => Browser.ContentList_DoubleClick(sender, e);
         void ContentInspect_Click(object sender, RoutedEventArgs e) => Browser.ContentInspect_Click(sender, e);
         void ContentCopyVanilla_Click(object sender, RoutedEventArgs e) => Browser.ContentCopyVanilla_Click(sender, e);
+        void ContentRename_Click(object sender, RoutedEventArgs e) => Renames.Open(Browser.SelectedModAsset);
+        void RenameInspector_Click(object sender, RoutedEventArgs e) => Renames.Open(null);
         void ContentDuplicate_Click(object sender, RoutedEventArgs e) => Browser.ContentDuplicate_Click(sender, e);
         void ContentDelete_Click(object sender, RoutedEventArgs e) => Browser.ContentDelete_Click(sender, e);
 
@@ -46,6 +48,9 @@ namespace VsLive.Editor
         void Eject_Click(object sender, RoutedEventArgs e) => Game.Eject_Click(sender, e);
         void PossessHere_Click(object sender, RoutedEventArgs e) => Game.PossessHere_Click(sender, e);
         void Gizmos_Click(object sender, RoutedEventArgs e) => Game.Gizmos_Click(sender, e);
+        void MoveHandles_Click(object sender, RoutedEventArgs e) => Game.ChooseHandles("move");
+        void TurnHandles_Click(object sender, RoutedEventArgs e) => Game.ChooseHandles("turn");
+        void BoxHandles_Click(object sender, RoutedEventArgs e) => Game.ChooseHandles("box");
         void Stop_Click(object sender, RoutedEventArgs e) => Game.Stop_Click(sender, e);
 
         void PreviewInspector_Click(object sender, RoutedEventArgs e) => Inspector.PreviewInspector_Click(sender, e);
@@ -65,6 +70,10 @@ namespace VsLive.Editor
         void RemoveEntity_Click(object sender, RoutedEventArgs e) => Outline.RemoveEntity_Click(sender, e);
         void RespawnEntity_Click(object sender, RoutedEventArgs e) => Outline.RespawnEntity_Click(sender, e);
 
+        void MeasureCost_Click(object sender, RoutedEventArgs e) => Cost.Measure_Click();
+        void CostList_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Cost.Open(e.OriginalSource);
+        void CostParts_Click(object sender, RoutedEventArgs e) => Cost.Open(sender);
+        void CostList_KeyDown(object sender, System.Windows.Input.KeyEventArgs e) => Cost.Key(e);
         void RefreshProblems_Click(object sender, RoutedEventArgs e) => Problems.RefreshProblems_Click(sender, e);
         void ProblemsList_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => Problems.ProblemsList_DoubleClick(sender, e);
 

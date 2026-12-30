@@ -176,6 +176,11 @@ namespace VsLive
                 doctor.AddRange(findings.Select(f => f.ToString()));
                 if (findings.Any(f => f.Severity == Severity.Error)) return Report("refused");
                 sources = CodeChanges();
+                if (OtherKindNow() is { } otherKind)
+                {
+                    doctor.Add(otherKind);
+                    return Report("refused");
+                }
                 // Exact undo needs no compiler delta. Report the recovery once,
                 // even on auto-save, without erasing past failures or claiming that
                 // pending assets applied. Other mods own their own diagnostics.
@@ -260,9 +265,10 @@ namespace VsLive
             }
             try
             {
-                var result = ApplyCode(sources);
-                code = new(result, result == "up to date" && !restored ? null : Outcome_,
-                    result == "failed" ? Errors : Array.Empty<string>(), Gen, BuildOf(loaded));
+                var result = NoCode ? "no code" : ApplyCode(sources);
+                code = NoCode ? new(result, null, Array.Empty<string>())
+                    : new(result, result == "up to date" && !restored ? null : Outcome_,
+                        result == "failed" ? Errors : Array.Empty<string>(), Gen, BuildOf(loaded));
                 if (result == "failed") return Report("failed");
             }
             catch (Exception e)
@@ -288,7 +294,7 @@ namespace VsLive
             catch (Exception e)
             {
                 bool partial = partialAssets.Count != 0 || partialWorldConfig;
-                if (e is LiveContent.UnsupportedPatchTargetException && !partial && code.Result == "up to date")
+                if (e is LiveContent.UnsupportedPatchTargetException && !partial && SameCode())
                 {
                     content = new("unsupported", e.Message, new[] { e.Message },
                         Files: files, Server: contentState.Server, Client: contentState.Client);
@@ -298,9 +304,11 @@ namespace VsLive
                 content = new(partial ? "partial" : "failed",
                     $"Server {contentState.Server}, client {contentState.Client}. Fix and retry Compile.",
                     new[] { e.Message }, Files: files, Server: contentState.Server, Client: contentState.Client);
-                return Report(partial || code.Result != "up to date" ? "partial" : "failed");
+                return Report(partial || !SameCode() ? "partial" : "failed");
             }
-            return Report(code.Result == "up to date" && content.Result == "up to date" ? "up to date" : "applied");
+            return Report(SameCode() && content.Result == "up to date" ? "up to date" : "applied");
+
+            bool SameCode() => code.Result is "up to date" or "no code";
         }
 
         internal PendingFiles Pending(bool refresh = false)
@@ -330,7 +338,7 @@ namespace VsLive
 
         Dictionary<string, string> CodeChanges()
         {
-            var old = current?.SyntaxTrees.ToDictionary(t => t.FilePath, StringComparer.OrdinalIgnoreCase)
+            var old = (NoCode ? null : current)?.SyntaxTrees.ToDictionary(t => t.FilePath, StringComparer.OrdinalIgnoreCase)
                 ?? new Dictionary<string, Microsoft.CodeAnalysis.SyntaxTree>(StringComparer.OrdinalIgnoreCase);
             var changes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var path in SourceFiles())

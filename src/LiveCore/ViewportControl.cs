@@ -125,6 +125,7 @@ namespace VsLive
             var previous = Current;
             if (previous == next) return false;
             Current = next;
+            Handles.Cancel();
             // Report transitions, never coordinates or raw input. Number events
             // at the source so log I/O cannot hold up release or obscure their order.
             var line = $"viewport #{++transitions} {previous} -> {next} ({reason}) captures={captures} moves={pointerMoves}";
@@ -143,6 +144,7 @@ namespace VsLive
             hasLastMouse = false;
             AgentKeys.Clear();
             lock (selectionLock) LastSelection = null;
+            Handles.Pick(null);
             ChangeMode(Mode.Free, "new world");
         }
 
@@ -209,6 +211,7 @@ namespace VsLive
         static void FocusChanged(ClientMain __instance, bool __0)
         {
             if (__0 || !ReferenceEquals(__instance, GameAccess.ClientWorld)) return;
+            Handles.Cancel();
             consumeLeftUp = false;
             rightDragFlying = false;
             hasLastMouse = false;
@@ -218,6 +221,11 @@ namespace VsLive
 
         static bool KeyDown(ClientMain __instance, KeyEvent __0)
         {
+            if (Current == Mode.Eject && ReferenceEquals(__instance, GameAccess.ClientWorld) && __instance.DialogsOpened == 0 && clientApi != null && Handles.Key(clientApi, __0))
+            {
+                __0.Handled = true;
+                return false;
+            }
             if (__0.KeyCode != (int)GlKeys.Escape || Current != Mode.Play ||
                 !ReferenceEquals(__instance, GameAccess.ClientWorld)) return true;
             ChangeMode(Mode.Free, "escape");
@@ -225,10 +233,12 @@ namespace VsLive
             return __instance.DialogsOpened > 0;
         }
 
-        static bool IsAltDown(ClientMain game)
+        static bool IsAltDown(ClientMain game) => IsDown(game, GlKeys.AltLeft, GlKeys.AltRight);
+
+        static bool IsDown(ClientMain game, GlKeys left, GlKeys right)
         {
             if (keyboardStateField?.GetValue(game) is not bool[] keys) return false;
-            int l = (int)GlKeys.AltLeft, r = (int)GlKeys.AltRight;
+            int l = (int)left, r = (int)right;
             return (l >= 0 && l < keys.Length && keys[l]) || (r >= 0 && r < keys.Length && keys[r]);
         }
 
@@ -236,6 +246,34 @@ namespace VsLive
         {
             double horiz = -Math.Cos(pitch);
             return new Vec3d(horiz * Math.Sin(yaw), Math.Sin(pitch), horiz * Math.Cos(yaw)).Normalize();
+        }
+
+        /// <summary>The matrices and the size of the last picture of the world, or nothing before the first one.</summary>
+        internal static (double[] Projection, double[] View, int Width, int Height) Camera(ICoreClientAPI capi)
+        {
+            var game = capi.World;
+            return projMatField?.GetValue(game) is double[] { Length: 16 } projection && viewMatField?.GetValue(game) is double[] { Length: 16 } view
+                ? (projection, view, Math.Max(1, widthProp?.GetValue(game) is int w ? w : capi.Render.FrameWidth), Math.Max(1, heightProp?.GetValue(game) is int h ? h : capi.Render.FrameHeight))
+                : default;
+        }
+
+        /// <summary>From the camera through a pixel of the picture, into the world.</summary>
+        internal static (Vec3d Origin, Vec3d Direction) Ray(ICoreClientAPI capi, int x, int y)
+        {
+            if (Camera(capi) is var (projection, view, width, height) && projection != null)
+            {
+                var unproj = new Unproject();
+                double[] vp = { 0, 0, width, height }, near = new double[4], far = new double[4];
+                if (unproj.UnProject(x, height - y, 0, view, projection, vp, near) && unproj.UnProject(x, height - y, 1, view, projection, vp, far) &&
+                    near.Take(3).Concat(far.Take(3)).All(double.IsFinite))
+                {
+                    var along = new Vec3d(far[0] - near[0], far[1] - near[1], far[2] - near[2]);
+                    double length = along.Length();
+                    return (new Vec3d(near[0], near[1], near[2]), length > 1e-6 ? along / length : LookDirection(capi.Input.MouseYaw, capi.Input.MousePitch));
+                }
+            }
+            var eyes = capi.World.Player.Entity;
+            return (eyes.CameraPos.AddCopy(eyes.LocalEyePos), LookDirection(capi.Input.MouseYaw, capi.Input.MousePitch));
         }
 
         /// <summary>
@@ -254,37 +292,7 @@ namespace VsLive
             double safeRange = double.IsFinite(range) ? Math.Clamp(range, 1.0, 256.0) : 64.0;
 
             var player = capi.World.Player.Entity;
-            Vec3d origin;
-            Vec3d dir;
-
-            if (projMatField?.GetValue(game) is double[] proj && proj.Length == 16 &&
-                viewMatField?.GetValue(game) is double[] view && view.Length == 16)
-            {
-                var unproj = new Unproject();
-                double[] vp = { 0, 0, width, height };
-                double[] nearPt = new double[4], farPt = new double[4];
-                bool okNear = unproj.UnProject(sx, height - sy, 0, view, proj, vp, nearPt);
-                bool okFar = unproj.UnProject(sx, height - sy, 1, view, proj, vp, farPt);
-                if (okNear && okFar &&
-                    double.IsFinite(nearPt[0]) && double.IsFinite(nearPt[1]) && double.IsFinite(nearPt[2]) &&
-                    double.IsFinite(farPt[0]) && double.IsFinite(farPt[1]) && double.IsFinite(farPt[2]))
-                {
-                    origin = new Vec3d(nearPt[0], nearPt[1], nearPt[2]);
-                    var raw = new Vec3d(farPt[0] - nearPt[0], farPt[1] - nearPt[1], farPt[2] - nearPt[2]);
-                    double len = raw.Length();
-                    dir = len > 1e-6 ? raw / len : LookDirection(capi.Input.MouseYaw, capi.Input.MousePitch);
-                }
-                else
-                {
-                    origin = player.CameraPos.AddCopy(player.LocalEyePos);
-                    dir = LookDirection(capi.Input.MouseYaw, capi.Input.MousePitch);
-                }
-            }
-            else
-            {
-                origin = player.CameraPos.AddCopy(player.LocalEyePos);
-                dir = LookDirection(capi.Input.MouseYaw, capi.Input.MousePitch);
-            }
+            var (origin, dir) = Ray(capi, sx, sy);
 
             var to = origin + dir * safeRange;
             BlockSelection blockSel = null;
@@ -315,6 +323,7 @@ namespace VsLive
                 var hit = entitySel.Position != null && entitySel.HitPosition != null
                     ? entitySel.Position.AddCopy(entitySel.HitPosition)
                     : ent.Pos.XYZ;
+                Handles.Pick(ent.EntityId);
                 result = new
                 {
                     ok = true,
@@ -345,6 +354,7 @@ namespace VsLive
                 var be = capi.World.BlockAccessor.GetBlockEntity(pos);
                 var b = blockSel.Block;
                 var hit = blockSel.FullPosition;
+                Handles.Pick(pos);
                 result = new
                 {
                     ok = true,
@@ -373,6 +383,7 @@ namespace VsLive
             }
             else
             {
+                Handles.Pick(null);
                 result = new
                 {
                     ok = true,
@@ -410,22 +421,7 @@ namespace VsLive
 
             if (Current == Mode.Eject || (Current == Mode.Free && IsAltDown(__instance)))
             {
-                var capi = clientApi;
-                if (capi != null)
-                {
-                    try
-                    {
-                        var picked = PickScreen(capi, __0.X, __0.Y, null, null, 64.0, includeSelf: false);
-                        var line = "SELECTED " + JsonSerializer.Serialize(picked, compactJson);
-                        ThreadPool.QueueUserWorkItem(_ =>
-                        {
-                            try { LiveCore.Log(line); }
-                            catch (Exception) { }
-                        });
-                    }
-                    catch (Exception) { }
-                }
-                consumeLeftUp = true;
+                Click(__0.X, __0.Y);
                 return false;
             }
 
@@ -433,6 +429,36 @@ namespace VsLive
             ChangeMode(Mode.Play, "viewport click");
             consumeLeftUp = true;
             return false;
+        }
+
+        /// <summary>The left button goes down over the world with the pointer free: it takes an arrow, or else picks what is there.</summary>
+        static void Click(int x, int y)
+        {
+            consumeLeftUp = true;
+            if (clientApi is not { } capi || (Current == Mode.Eject && Handles.Press(capi, x, y))) return;
+            try
+            {
+                var line = "SELECTED " + JsonSerializer.Serialize(PickScreen(capi, x, y, null, null, 64.0, includeSelf: false), compactJson);
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { LiveCore.Log(line); }
+                    catch (Exception) { }
+                });
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// An agent's button in the free camera does what the user's own does. The hooks do not see it, and a game that runs
+        /// out of sight never has the focus they ask for. False when it is meant for the game.
+        /// </summary>
+        internal static bool AgentButton(ClientMain game, MouseEvent e, bool down)
+        {
+            if (e.Button != EnumMouseButton.Left) return false;
+            if (!down) return !MouseUp(e);
+            if (Current != Mode.Eject || !ReferenceEquals(game, GameAccess.ClientWorld) || Leaving(game) || !game.BlocksReceivedAndLoaded || game.DialogsOpened != 0 || !GameAccess.InWorld) return false;
+            Click(e.X, e.Y);
+            return true;
         }
 
         static bool MouseUp(MouseEvent __0)
@@ -446,11 +472,18 @@ namespace VsLive
             }
             if (__0.Button != EnumMouseButton.Left || !consumeLeftUp) return true;
             consumeLeftUp = false;
+            if (clientApi != null) Handles.LetGo(clientApi);
             return false;
         }
 
         static bool MouseMove(ClientMain __instance, MouseEvent __0)
         {
+            if (Current == Mode.Eject && !rightDragFlying && ReferenceEquals(__instance, GameAccess.ClientWorld) && clientApi != null &&
+                Handles.Move(clientApi, __0.X, __0.Y, IsDown(__instance, GlKeys.ControlLeft, GlKeys.ControlRight)))
+            {
+                __0.Handled = true;
+                return false;
+            }
             if (headless || Current != Mode.Eject || !rightDragFlying ||
                 !ReferenceEquals(__instance, GameAccess.ClientWorld) || Leaving(__instance) ||
                 !__instance.Platform.IsFocused || __instance.DialogsOpened != 0 || !GameAccess.InWorld)
@@ -766,8 +799,9 @@ namespace VsLive
         }
 
         /// <summary>Switches mode and, when ejected, places or flies the editor camera. Runs on the client main thread.</summary>
-        public static object Set(ICoreClientAPI capi, string mode, JsonNode camera, bool local = false, JsonNode fly = null, bool preserveLookOnResume = false, string cameraMode = null)
+        public static object Set(ICoreClientAPI capi, string mode, JsonNode camera, bool local = false, JsonNode fly = null, bool preserveLookOnResume = false, string cameraMode = null, string handles = null)
         {
+            if (handles != null) Handles.Choose(handles);
             EnsurePlayerRendererPatched();
             var game = GameAccess.ClientWorld;
             var normalizedMode = mode?.Trim().ToLowerInvariant();
@@ -881,6 +915,8 @@ namespace VsLive
                 mouseGrabbed = capi.Input.MouseGrabbed,
                 firstPersonHandHidden = Current == Mode.Eject && playerRendererPatched,
                 flying = Current == Mode.Eject && rightDragFlying,
+                handles = Handles.Chosen,
+                arrows = Handles.OnScreen(capi),
                 captures, pointerMoves,
                 eyeOffsetY = Math.Round(p.LocalEyePos.Y, 3),
                 camera = new { x = Math.Round(p.CameraPos.X, 2), y = Math.Round(p.CameraPos.Y, 2), z = Math.Round(p.CameraPos.Z, 2), yaw = yawDeg, pitch = pitchDeg },

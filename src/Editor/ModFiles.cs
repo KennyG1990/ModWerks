@@ -26,7 +26,7 @@ namespace VsLive.Editor
             if (prev != null && Directory.Exists(main.paths.ModDir))
             {
                 var full = Path.Combine(main.paths.ModDir, prev.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(full)) main.Inspector.ClearAssetInspector();
+                if (!File.Exists(full)) main.Inspector.ClearAssetInspector(clearHistory: false);   // deleted or renamed; what was done to the others can still be undone
             }
         }
 
@@ -187,7 +187,7 @@ namespace VsLive.Editor
             var name = Path.GetFileName(folder);
             var found = VsLive.Checks.ModDoctor.Check(folder);
             foreach (var f in found)
-                main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), $"Check {f.Rule}: {f.File}", f.Severity == VsLive.Checks.Severity.Error ? "Bad" : "Dim", f.Message + " Fix: " + f.Fix + $" (lesson {f.Lesson})");
+                main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), $"Check {f.Rule}: {f.File}", f.Severity == VsLive.Checks.Severity.Error ? "Bad" : "Dim", f.Advice);
             var errors = found.Where(f => f.Severity == VsLive.Checks.Severity.Error).Select(f => f.ToString()).ToList();
             if (errors.Count > 0)
             {

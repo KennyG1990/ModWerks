@@ -23,7 +23,7 @@ namespace VsLive.Editor
         bool isNewMod;
         bool isImportMedia;
         string modDir;
-        string gameDir;
+        string gameDir, dataPath;
         AssetUndoHistory history;
         bool modIdEdited;
         bool modNameEdited;
@@ -57,13 +57,14 @@ namespace VsLive.Editor
             return dlg;
         }
 
-        internal static QuickCreateDialog ForQuickAsset(string modDir, string initialKind = "block", string gameDir = null)
+        internal static QuickCreateDialog ForQuickAsset(string modDir, string initialKind = "block", string gameDir = null, string dataPath = null)
         {
             var dlg = new QuickCreateDialog
             {
                 isNewMod = false,
                 modDir = modDir,
                 gameDir = gameDir,
+                dataPath = dataPath,
                 Title = "Quick Create Asset"
             };
             dlg.HeaderText.Text = "Add an asset visually";
@@ -101,6 +102,14 @@ namespace VsLive.Editor
                 ModIdBox.Text = new string((ModFolderBox.Text ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
             if (!modNameEdited)
                 ModNameBox.Text = ModFolderBox.Text;
+        }
+
+        // A mod without code is on both sides, whatever its side says.
+        void ModType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ModSideBox == null) return;
+            ModSideBox.IsEnabled = (ModTypeBox.SelectedItem as ComboBoxItem)?.Tag as string == "code";
+            if (!ModSideBox.IsEnabled) ModSideBox.SelectedIndex = 0;
         }
 
         void BrowseParent_Click(object sender, RoutedEventArgs e)
@@ -256,7 +265,7 @@ namespace VsLive.Editor
                         ModIdBox.Text,
                         ModNameBox.Text,
                         ModVersionBox.Text,
-                        "code",
+                        (ModTypeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "code",
                         side,
                         ModDescBox.Text);
                 }
@@ -331,7 +340,7 @@ namespace VsLive.Editor
                         if (!string.IsNullOrWhiteSpace(CodeClassBox?.Text)) spec["class_name"] = CodeClassBox.Text.Trim();
                         spec["auto_register"] = CodeAutoRegisterBox?.IsChecked == true;
                     }
-                    CreatedAsset = QuickCreate.CreateAsset(modDir, kind, spec, gameDir);
+                    CreatedAsset = QuickCreate.CreateAsset(modDir, kind, spec, gameDir, dataPath);
                 }
                 DialogResult = true;
             }

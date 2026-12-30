@@ -164,6 +164,7 @@ namespace VsLive
             var mod = Get(modName) ?? throw new ApiError(404, $"No open mod named '{modName}'.");
             if (!mod.InWorld || !mod.IsBound || !mod.Compiled)
                 throw new ApiError(409, $"Mod '{mod.Name}' is not open and bound in the active world.");
+            if (mod.OtherKindNow() is { } otherKind) throw new ApiError(409, otherKind);
 
             var expectedRoot = TrimFullPath(mod.SrcDir);
             var member = WorldMods.Members.FirstOrDefault(m =>

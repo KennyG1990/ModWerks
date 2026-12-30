@@ -35,6 +35,7 @@ namespace VsLive.Editor
             Task<object> SetViewport(JsonNode body);
             Task<object> GetDebugOverlay();
             Task<object> SetDebugOverlay(JsonNode body);
+            Task<object> MeasureCost(JsonNode body);
             Task<object> TriggerCompile(JsonNode body);
             object Check();
             Task<object> OpenMod(string folder);
@@ -52,6 +53,8 @@ namespace VsLive.Editor
             object BrowseContent(string source, string kind, string query, int limit);
             object CopyVanillaAsset(JsonNode body);
             object DuplicateAsset(JsonNode body);
+            object AssetUses(string path);
+            object RenameAsset(JsonNode body);
             object DeleteAsset(JsonNode body);
             object GetAssetVariants(string path);
             object GetTranslations(string locale, bool missingOnly, string query);
@@ -104,7 +107,7 @@ namespace VsLive.Editor
             object RevokeMcpAgent(JsonNode body);
             object GetMcpActivity(int max);
             object DriveUi(JsonNode body);
-            byte[] Screenshot(int maxWidth);
+            byte[] Screenshot(int maxWidth, bool dialog);
         }
 
         internal sealed class ForbiddenException(string message) : Exception(message);
@@ -158,7 +161,8 @@ namespace VsLive.Editor
                         "GET /health" => await ui.InvokeAsync(host.Health),
                         "GET /state" => await ui.InvokeAsync(host.State),
                         "GET /screenshot" => await ui.InvokeAsync(() => host.Screenshot(
-                            query.TryGetValue("max_width", out var mw) && int.TryParse(mw, out int parsedMw) ? parsedMw : 1280)),
+                            query.TryGetValue("max_width", out var mw) && int.TryParse(mw, out int parsedMw) ? parsedMw : 1280,
+                            query.TryGetValue("dialog", out var dialog) && dialog == "1")),
                         "POST /layout" => await ui.InvokeAsync(() => host.ArrangePanels(body?["action"]?.GetValue<string>(),
                             body?["panel"]?.GetValue<string>(), body?["target"]?.GetValue<string>())),
                         "POST /play" => await await ui.InvokeAsync(() => host.Play(
@@ -215,6 +219,8 @@ namespace VsLive.Editor
                         "POST /content/copy_vanilla" => await ui.InvokeAsync(() => host.CopyVanillaAsset(body)),
                         "POST /content/duplicate" => await ui.InvokeAsync(() => host.DuplicateAsset(body)),
                         "POST /content/delete" => await ui.InvokeAsync(() => host.DeleteAsset(body)),
+                        "GET /asset/uses" => await ui.InvokeAsync(() => host.AssetUses(query.GetValueOrDefault("path"))),
+                        "POST /asset/rename" => await ui.InvokeAsync(() => host.RenameAsset(body)),
                         "GET /asset/variants" => await ui.InvokeAsync(() => host.GetAssetVariants(query.GetValueOrDefault("path"))),
                         "GET /translations" => await ui.InvokeAsync(() => host.GetTranslations(
                             query.GetValueOrDefault("locale"),
@@ -281,6 +287,7 @@ namespace VsLive.Editor
                         "POST /viewport" => await await ui.InvokeAsync(() => host.SetViewport(body)),
                         "GET /debug/overlay" => await await ui.InvokeAsync(host.GetDebugOverlay),
                         "POST /debug/overlay" => await await ui.InvokeAsync(() => host.SetDebugOverlay(body)),
+                        "POST /cost" => await await ui.InvokeAsync(() => host.MeasureCost(body)),
                         "POST /compile" => await await ui.InvokeAsync(() => host.TriggerCompile(body)),
                         "POST /popout" => await await ui.InvokeAsync(() => host.PopOut(body?["out"]?.GetValue<bool>() ?? true)),
                         _ => Fail(out status, 500, $"{route.Name} is in Commands.json but has no handler"),

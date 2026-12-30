@@ -132,7 +132,7 @@ namespace VsLive
                     await GameAccess.OnClient(capi =>
                     {
                         FinishClient(capi, client, firstJoin: true);
-                        HeldTimers.End(capi, client.Mod.Assembly);
+                        HeldMod.End(capi, id);
                         return 0;
                     }, Wait);
                 }
@@ -153,14 +153,14 @@ namespace VsLive
                         stage = "network and world registration";
                     }
                     WorldMods.Add(sapi.WorldManager.SaveGame, mod, info);
-                    HeldTimers.End(sapi, server.Mod?.Assembly);
+                    HeldMod.End(sapi, id);
                     SendChannels(sapi);
                     return 0;
                 }, Wait);
                 recovery.Joined();
                 Lap("channels and record");
 
-                lines.Add($"{mod.Name} ({id} {info.Version}) is in this world: {server.Systems.Count} server and {client.Systems.Count} client systems started, {changes.Count} asset files");
+                lines.Add($"{mod.Name} ({id} {info.Version}) is in this world: {(mod.NoCode ? "no code" : $"{server.Systems.Count} server and {client.Systems.Count} client systems started")}, {changes.Count} asset files");
                 lines.Add("ms: " + string.Join(", ", times));
                 LiveCore.Log("mod joined the world: " + string.Join("; ", lines));
                 return lines;
@@ -174,7 +174,7 @@ namespace VsLive
             }
             finally
             {
-                HeldTimers.Forget();
+                if ((recovery?.Server.Mod ?? recovery?.Client.Mod) is { } joined) HeldMod.Forget(joined.Info.ModID);
                 OneAtATime.Release();
             }
         }
@@ -215,7 +215,8 @@ namespace VsLive
                     if (mc.Info.ModID != replacing.Info.ModID) throw new InvalidOperationException($"its mod id changed from {replacing.Info.ModID} to {mc.Info.ModID}; open it as a new mod");
                     if (mc.Info.Side != replacing.Info.Side) throw new InvalidOperationException($"its side changed from {replacing.Info.Side} to {mc.Info.Side}; restart the world for that change");
                 }
-                if (!mc.Info.Side.Is(api.Side))
+                // As in the game: a mod without code is on both sides, whatever its side says.
+                if (mc.Info.Type == EnumModType.Code && !mc.Info.Side.Is(api.Side))
                 {
                     mc.Status = ModStatus.Unused;
                     side.Mod = mc;
@@ -231,7 +232,7 @@ namespace VsLive
                 mc.Unpack(loader.UnpackPath);
                 mc.LoadAssembly(ctx, assemblies);
             }
-            if (mc.Status == ModStatus.Errored || mc.Assembly == null) throw new InvalidOperationException($"its assembly did not load on the {api.Side} ({mc.Error}); the engine log says why");
+            if (mc.Status == ModStatus.Errored || mc.Assembly == null && mc.Info.Type != EnumModType.Content) throw new InvalidOperationException($"its assembly did not load on the {api.Side} ({mc.Error}); the engine log says why");
             side.Mod = mc;
             if (joining != null)
             {
@@ -241,7 +242,7 @@ namespace VsLive
             }
             // A missing dependency, a duplicate id or an assembly that does not load was refused above, before this.
             beforeModRuns?.Invoke();
-            HeldTimers.Begin(api, mc.Assembly);
+            HeldMod.Begin(api, mc.Info.ModID, mc.Assembly);
             mc.InstantiateModSystems(api.Side);
             side.Systems = mc.Systems.OrderBy(s => s.ExecuteOrder()).ToList();
 

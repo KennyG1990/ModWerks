@@ -64,12 +64,13 @@
     "vs_viewport": {
       "does": "Inspect or control the editor viewport mode (play, free, eject) and player camera perspective (firstperson, thirdperson, overhead), move or fly the detached editor camera without moving the player, or teleport the player to the camera. The answer also says where the game drew the player's body and what it rides.",
       "permission": "play",
-      "watch": {"action": "get", "without": ["mode", "camera_mode", "camera", "fly", "x", "y", "z", "yaw", "pitch", "move_player_to_camera"]},
+      "watch": {"action": "get", "without": ["mode", "camera_mode", "handles", "camera", "fly", "x", "y", "z", "yaw", "pitch", "move_player_to_camera"]},
       "uses": ["editor GET /viewport", "editor POST /viewport"],
       "options": {
         "action": {"type": "string", "help": "get (default when no mutating options passed) or set", "here": true},
         "mode": {"type": "string", "help": "Target viewport mode: play, free, or eject"},
         "camera_mode": {"type": "string", "help": "Target player camera mode: firstperson, thirdperson, or overhead", "also": ["cameraMode"]},
+        "handles": {"type": "string", "help": "What is drawn on the picked thing in eject mode, to drag with the mouse: move (arrows), turn (a ring), box (the faces of a block's boxes, written into its file) or off"},
         "x": {"type": "number", "help": "Optional detached camera X coordinate (implies eject)", "here": true},
         "y": {"type": "number", "help": "Optional detached camera Y coordinate", "here": true},
         "z": {"type": "number", "help": "Optional detached camera Z coordinate", "here": true},
@@ -86,6 +87,16 @@
       "uses": ["editor POST /popout"],
       "options": {
         "out": {"type": "boolean", "help": "true to pop out into a separate window (default), false to dock back"}
+      }
+    },
+    "vs_cost": {
+      "does": "Measure for a few seconds what each mod in the open world costs: milliseconds per server tick and per picture, average and worst, and which of its parts take them (tick listeners, block entities, creatures, behaviours, AI tasks, renderers, dialogs), with calls per second and microseconds per call. Use it before and after a change, or with limit_ms to check that a mod stays fast enough. What a mod does in events, network messages and Harmony patches counts for the game.",
+      "permission": "watch",
+      "uses": ["editor POST /cost"],
+      "options": {
+        "seconds": {"type": "number", "help": "How long to measure (1-60, default 5)"},
+        "mod": {"type": "string", "help": "Only this mod, by its id"},
+        "limit_ms": {"type": "number", "help": "The most a mod may take of a server tick, in milliseconds; within_limit in the answer says whether it does"}
       }
     },
     "vs_debug_overlay": {
@@ -107,11 +118,11 @@
       "options": {}
     },
     "vs_screenshot": {
-      "does": "A picture of what the game shows right now (target game), or of the whole editor window with its panels (target editor).",
+      "does": "A picture of what the game shows right now (target game), of the whole editor window with its panels (target editor), or of the window that is open in front of it, such as Rename (target dialog).",
       "permission": "watch",
       "uses": ["game GET /screenshot", "editor GET /screenshot"],
       "options": {
-        "target": {"type": "string", "help": "game (default) or editor", "here": true},
+        "target": {"type": "string", "help": "game (default), editor or dialog", "here": true},
         "max_width": {"type": "integer", "help": "Scale down to at most this width (default 1280)"}
       }
     },
@@ -222,6 +233,22 @@
         "y": {"type": "integer", "required": true},
         "z": {"type": "integer", "required": true},
         "code": {"type": "string", "help": "Block code", "required": true}
+      }
+    },
+    "vs_move": {
+      "does": "Move a block with everything in it, or move and turn a creature, that stands in the world. It never replaces another block. undo puts back the last move, also one made with the arrows in the viewport.",
+      "permission": "edit",
+      "uses": ["game POST /world/move"],
+      "options": {
+        "x": {"type": "integer", "help": "Where the block stands"},
+        "y": {"type": "integer"},
+        "z": {"type": "integer"},
+        "id": {"type": "integer", "help": "The creature's id (vs_entities, vs_select), in place of x, y and z"},
+        "to_x": {"type": "number", "help": "Where it goes. For a block, whole numbers"},
+        "to_y": {"type": "number"},
+        "to_z": {"type": "number"},
+        "yaw": {"type": "number", "help": "Which way the creature looks, in degrees; alone, it turns where it stands"},
+        "undo": {"type": "boolean", "help": "Put back the last move that is not undone yet"}
       }
     },
     "vs_break_block": {
@@ -378,7 +405,7 @@
       "options": {}
     },
     "vs_create_mod": {
-      "does": "Create a new Vintage Story mod visually (modinfo.json, 128x128 icon, starter ModSystem, EN/FR lang files), run ModDoctor, and optionally open it into the running world without restarting.",
+      "does": "Create a new Vintage Story mod visually (modinfo.json, 128x128 icon, a starter ModSystem unless it is a mod without code, EN/FR lang files), run ModDoctor, and optionally open it into the running world without restarting.",
       "permission": "edit",
       "uses": ["editor POST /mod/create"],
       "options": {
@@ -386,7 +413,7 @@
         "mod_id": {"type": "string", "help": "Lowercase mod ID, e.g. quickcraft", "also": ["modId"], "required": true},
         "name": {"type": "string", "help": "Human-readable display name"},
         "version": {"type": "string", "help": "SemVer string (default 0.0.1)"},
-        "type": {"type": "string", "help": "Mod type (code)"},
+        "type": {"type": "string", "help": "code (default), or content for a mod without C#: blocks, items, recipes, patches and names alone"},
         "side": {"type": "string", "help": "Universal (default), Server, or Client"},
         "description": {"type": "string", "help": "Short mod description"},
         "parent_dir": {"type": "string", "help": "Folder for the new mod's folder (default: beside the open mod, or Documents\\Vintage Story mods when that is inside an editor's folder). A relative one is meant from there", "also": ["parentDir"]},
@@ -521,8 +548,27 @@
         "open_in_inspector": {"type": "boolean", "help": "Open the duplicate asset in the Inspector tab (default true)", "also": ["openInInspector"]}
       }
     },
+    "vs_asset_uses": {
+      "does": "Everything that names a block, item, creature, shape, texture or sound of the active mod: recipes, drops, patches, worldgen, texts, schematics and C#, each with file, line and setting. certain: nothing else can be meant. The others may just be a word. Ask before you delete or rename one.",
+      "permission": "watch",
+      "uses": ["editor GET /asset/uses"],
+      "options": {
+        "path": {"type": "string", "help": "Relative asset path, e.g. assets/mymod/blocktypes/lamp.json (defaults to the currently inspected asset)"}
+      }
+    },
+    "vs_rename_asset": {
+      "does": "Give a block, item, creature, shape, texture or sound of the active mod a new name, in every file that certainly names it, all or none. Its file follows, variants and wildcards too. In the open world every placed copy, stack and living creature goes on under the new name, and config/remaps.json does the same for players' worlds. look_yourself lists what may mean it and was left alone. vs_asset_history undo takes all of it back.",
+      "permission": "edit",
+      "watch": {"if": "dry_run"},
+      "uses": ["editor POST /asset/rename"],
+      "options": {
+        "path": {"type": "string", "help": "Relative asset path in the active mod (defaults to the currently inspected asset)"},
+        "new_code": {"type": "string", "help": "New code without the mod's id, e.g. torch. For a shape, texture or sound a path such as block/torch, or only a name for the same folder", "required": true},
+        "dry_run": {"type": "boolean", "help": "Only say what would change"}
+      }
+    },
     "vs_delete_asset": {
-      "does": "Safely delete an asset file under assets/ in the active mod (requires confirm=true).",
+      "does": "Delete an asset file under assets/ in the active mod (requires confirm=true). The answer lists what still names it; vs_asset_uses tells before.",
       "permission": "edit",
       "uses": ["editor POST /content/delete"],
       "options": {
@@ -1048,14 +1094,17 @@
     },
     "POST /command": {
       "does": "Run a chat command as the player and return the replies",
+      "player": true,
       "options": {"text": {}, "wait_ms": {}}
     },
     "POST /look": {
       "does": "Turn the camera to a yaw and pitch, or to face a position",
+      "player": true,
       "options": {"pitch": {}, "x": {}, "y": {}, "yaw": {}, "z": {}}
     },
     "POST /teleport": {
       "does": "Move the player",
+      "player": true,
       "options": {"x": {}, "y": {}, "z": {}}
     },
     "GET /block": {
@@ -1066,13 +1115,19 @@
       "does": "Place a block",
       "options": {"code": {}, "x": {}, "y": {}, "z": {}}
     },
+    "POST /world/move": {
+      "does": "Move a block or a creature that stands in the world, or put back the last move",
+      "options": {"id": {}, "to_x": {}, "to_y": {}, "to_z": {}, "undo": {}, "x": {}, "y": {}, "yaw": {}, "z": {}}
+    },
     "POST /block/break": {
       "does": "Break an expected block once, the way the player would",
+      "player": true,
       "options": {"allow_immediate_pickup": {}, "expected_code": {}, "expected_tool": {}, "face": {}, "slot": {}, "world": {}, "x": {},
                   "y": {}, "z": {}}
     },
     "POST /interact": {
       "does": "Right-click a block as the player",
+      "player": true,
       "options": {"wait_ms": {}, "x": {}, "y": {}, "z": {}}
     },
     "POST /craft": {
@@ -1187,6 +1242,7 @@
     },
     "POST /character/class": {
       "does": "Change the player's class",
+      "player": true,
       "options": {"class": {"also": ["code"]}, "initializeGear": {}}
     },
     "GET /sounds": {
@@ -1214,6 +1270,7 @@
     },
     "POST /hotkey": {
       "does": "Trigger a hotkey",
+      "player": true,
       "options": {"code": {}}
     },
     "GET /inventory": {
@@ -1222,10 +1279,12 @@
     },
     "POST /give": {
       "does": "Give the player an item or block",
+      "player": true,
       "options": {"code": {}, "count": {}, "select": {}, "slot": {}}
     },
     "POST /item/use": {
       "does": "Use the held item",
+      "player": true,
       "options": {"action": {}, "cancel": {}, "hold_ms": {"also": ["holdMs"]}, "mode": {}, "reason": {},
                   "seconds_used": {"also": ["secondsUsed"]}, "slot": {}, "x": {}, "y": {}, "z": {}, "entityId": {}}
     },
@@ -1235,7 +1294,7 @@
     },
     "POST /viewport": {
       "does": "Change the viewport mode, the camera, or where the player stands",
-      "options": {"camera": {}, "camera_mode": {"also": ["cameraMode"]}, "fly": {}, "mode": {},
+      "options": {"box_refused": {}, "camera": {}, "camera_mode": {"also": ["cameraMode"]}, "fly": {}, "handles": {}, "mode": {},
                   "move_player_to_camera": {"also": ["movePlayerToCamera"]}}
     },
     "GET /debug/overlay": {
@@ -1247,12 +1306,19 @@
       "options": {"enabled": {}, "max_distance": {"also": ["maxDistance"]}, "show_entities": {"also": ["showEntities"]},
                   "show_mod_lines": {"also": ["showModLines"]}}
     },
+    "POST /cost": {
+      "does": "Measure what each mod costs per server tick and per picture",
+      "reads": true,
+      "options": {"limit_ms": {}, "mod": {}, "seconds": {}}
+    },
     "POST /click": {
       "does": "Move, click, release or scroll inside the game window without touching the real pointer",
+      "player": true,
       "options": {"action": {}, "alt": {}, "button": {}, "ctrl": {}, "delta": {}, "nx": {}, "ny": {}, "shift": {}, "x": {}, "y": {}}
     },
     "POST /key": {
       "does": "Send a key or text to the game without touching the real keyboard",
+      "player": true,
       "options": {"action": {}, "alt": {}, "ctrl": {}, "hold_ms": {}, "key": {}, "key_code": {"also": ["keyCode"]}, "shift": {}, "text": {}}
     },
     "GET /select": {
@@ -1261,6 +1327,7 @@
     },
     "POST /select": {
       "does": "Select a block or entity, by a point on the screen or directly",
+      "player": true,
       "options": {"bx": {}, "by": {}, "bz": {}, "id": {}, "kind": {}, "nx": {}, "ny": {}, "range": {}, "x": {}, "y": {}, "z": {},
                   "includeSelf": {}}
     },
@@ -1322,6 +1389,7 @@
     },
     "POST /dialogs/close": {
       "does": "Close every open window in the game",
+      "player": true,
       "options": {}
     },
     "POST /quit": {
@@ -1343,8 +1411,8 @@
       "options": {}
     },
     "GET /screenshot": {
-      "does": "A PNG of the editor window",
-      "options": {"max_width": {}}
+      "does": "A PNG of the editor window, or of the window open in front of it",
+      "options": {"max_width": {}, "dialog": {"help": "1 for the window in front"}}
     },
     "POST /layout": {
       "does": "Float, dock or tab a panel, or save or reset the layout",
@@ -1474,6 +1542,14 @@
     "POST /content/duplicate": {
       "does": "Duplicate an asset of the open mod",
       "options": {"new_code": {"also": ["newCode"]}, "open_in_inspector": {"also": ["openInInspector"]}, "path": {}}
+    },
+    "GET /asset/uses": {
+      "does": "What names an asset of the open mod",
+      "options": {"path": {}}
+    },
+    "POST /asset/rename": {
+      "does": "Rename an asset everywhere, or say what would change",
+      "options": {"dry_run": {}, "new_code": {}, "path": {}}
     },
     "POST /content/delete": {
       "does": "Delete an asset of the open mod",
@@ -1734,6 +1810,11 @@
     "GET /debug/overlay": {
       "does": "Which debug shapes are drawn",
       "options": {}
+    },
+    "POST /cost": {
+      "does": "Measure what each mod costs, and show it in the Performance tab",
+      "reads": true,
+      "optionsOf": "game POST /cost"
     },
     "POST /debug/overlay": {
       "does": "Choose which debug shapes are drawn",

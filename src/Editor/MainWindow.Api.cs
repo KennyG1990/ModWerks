@@ -26,6 +26,8 @@ namespace VsLive.Editor
             Browser.CopyVanillaAsset(body);
         object EditorApi.IHost.DuplicateAsset(JsonNode body) =>
             Browser.DuplicateAsset(body);
+        object EditorApi.IHost.AssetUses(string path) => Renames.Uses(path);
+        object EditorApi.IHost.RenameAsset(JsonNode body) => Renames.Rename(body);
         object EditorApi.IHost.DeleteAsset(JsonNode body) =>
             Browser.DeleteAsset(body);
         object EditorApi.IHost.GetAssetVariants(string relPath) =>
@@ -91,6 +93,8 @@ namespace VsLive.Editor
             Game.GetDebugOverlay();
         Task<object> EditorApi.IHost.SetDebugOverlay(System.Text.Json.Nodes.JsonNode body) =>
             Game.SetDebugOverlay(body);
+        Task<object> EditorApi.IHost.MeasureCost(System.Text.Json.Nodes.JsonNode body) =>
+            Cost.Measure(body);
         Task<object> EditorApi.IHost.PopOut(bool popOut) =>
             Game.PopOut(popOut);
 

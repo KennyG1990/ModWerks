@@ -100,6 +100,12 @@ namespace VsLive
             var slowParts = new List<string>();
             void Part(string name) { if (partWatch.ElapsedMilliseconds >= 50) slowParts.Add($"{name} {partWatch.ElapsedMilliseconds}"); partWatch.Restart(); }
 
+            // An old name goes first. A deleted type of the new name may come under it.
+            foreach (var old in sent.RenamedItems.Keys)
+                if (game.ItemsByCode.Remove(old, out var was)) undo.Add(() => game.ItemsByCode[old] = was);
+            foreach (var old in sent.RenamedBlocks.Keys)
+                if (game.BlocksByCode.Remove(old, out var was)) undo.Add(() => game.BlocksByCode[old] = was);
+
             // Types, read from the packets the server made, as the client reads them at join.
             var items = new List<Item>();
             var unloaded = new List<CollectibleObject>();
@@ -108,7 +114,7 @@ namespace VsLive
                 var item = ItemTypeNet.ReadItemTypePacket(pkt, game, ClientMain.ClassRegistry);
                 CollectibleApi.SetValue(item, capi);
                 while (game.Items.Count <= item.ItemId) game.Items.Add(new Item(0));
-                if (game.Items[item.ItemId] is { Code: not null } was && was.Code.Equals(item.Code)) unloaded.Add(was);
+                if (game.Items[item.ItemId] is { Code: not null } was && (was.Code.Equals(item.Code) || sent.RenamedItems.ContainsKey(was.Code))) unloaded.Add(was);
                 var (prev, prevByCode) = (game.Items[item.ItemId], game.ItemsByCode.GetValueOrDefault(item.Code));
                 undo.Add(() => { game.Items[item.ItemId] = prev; if (prevByCode != null) game.ItemsByCode[item.Code] = prevByCode; else game.ItemsByCode.Remove(item.Code); });
                 game.Items[item.ItemId] = item;
@@ -121,7 +127,7 @@ namespace VsLive
             {
                 var block = BlockTypeNet.ReadBlockTypePacket(pkt, game, ClientMain.ClassRegistry);
                 CollectibleApi.SetValue(block, capi);
-                if (block.BlockId < oldBlockCount && game.Blocks[block.BlockId] is { Code: not null } was && was.Code.Equals(block.Code)) unloaded.Add(was);
+                if (block.BlockId < oldBlockCount && game.Blocks[block.BlockId] is { Code: not null } was && (was.Code.Equals(block.Code) || sent.RenamedBlocks.ContainsKey(was.Code))) unloaded.Add(was);
                 var (prev, prevByCode) = (game.Blocks[block.BlockId], game.BlocksByCode.GetValueOrDefault(block.Code));
                 undo.Add(() => { game.Blocks[block.BlockId] = prev; if (prevByCode != null) game.BlocksByCode[block.Code] = prevByCode; else game.BlocksByCode.Remove(block.Code); });
                 game.Blocks[block.BlockId] = block;
@@ -417,7 +423,7 @@ namespace VsLive
             var chunks = ClientChunks(game);
             if (sent.ReplacedBlockIds.Count + sent.ReplacedItemIds.Count > 0)
             {
-                foreach (var (_, chunk) in chunks) RepointDecors(chunk, game);
+                foreach (var (_, chunk) in chunks) RepointDecors(chunk, game, sent.ReplacedBlockIds.Contains);
                 Repoint(game, capi.World.AllOnlinePlayers, capi.World.LoadedEntities.Values, chunks.Select(c => c.Chunk), sent.ReplacedBlockIds, sent.ReplacedItemIds);
             }
 

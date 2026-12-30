@@ -271,7 +271,8 @@ namespace VsLive.Authoring
             string gameDir,
             string vanillaPath,
             string newCode,
-            AssetUndoHistory history)
+            AssetUndoHistory history,
+            string dataPath = null)
         {
             var project = AssetModel.ReadProjectInfo(modDir) ?? throw new InvalidOperationException("Open a mod with modinfo.json before cloning vanilla assets.");
             if (string.IsNullOrWhiteSpace(gameDir))
@@ -299,6 +300,7 @@ namespace VsLive.Authoring
 
             AssetModel.ValidateCode(newCode);
             var cleanNewCode = newCode.Trim().ToLowerInvariant();
+            AssetRename.CheckNew(modDir, project.ModId, kind, cleanNewCode, dataPath);
             var targetRel = $"assets/{project.ModId}/{subdir}/{cleanNewCode}.json";
             var targetFull = AssetModel.SafeResolveInside(modDir, targetRel);
             if (File.Exists(targetFull))
@@ -344,7 +346,7 @@ namespace VsLive.Authoring
             };
         }
 
-        public static object DuplicateModAsset(string modDir, string relPath, string newCode, AssetUndoHistory history)
+        public static object DuplicateModAsset(string modDir, string relPath, string newCode, AssetUndoHistory history, string dataPath = null)
         {
             var project = AssetModel.ReadProjectInfo(modDir) ?? throw new InvalidOperationException("modinfo.json was not found in the active mod.");
             var sourceFull = AssetModel.SafeResolveInside(modDir, relPath);
@@ -358,6 +360,7 @@ namespace VsLive.Authoring
 
             AssetModel.ValidateCode(newCode);
             var cleanNewCode = newCode.Trim().ToLowerInvariant();
+            if (AssetModel.ReadProjectInfo(modDir) is { } mine) AssetRename.CheckNew(modDir, mine.ModId, AssetModel.ClassifyAsset(normSource), cleanNewCode, dataPath);
             var dirRel = Path.GetDirectoryName(normSource)?.Replace('\\', '/');
             var targetRel = string.IsNullOrEmpty(dirRel) ? $"{cleanNewCode}.json" : $"{dirRel}/{cleanNewCode}.json";
             var targetFull = AssetModel.SafeResolveInside(modDir, targetRel);

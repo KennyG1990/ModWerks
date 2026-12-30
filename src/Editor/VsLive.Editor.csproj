@@ -10,6 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>VsLive.Editor</RootNamespace>
     <AssemblyName>VsLive.Editor</AssemblyName>
+    <ApplicationIcon>modwerks.ico</ApplicationIcon>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>..\..\bin\</OutputPath>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

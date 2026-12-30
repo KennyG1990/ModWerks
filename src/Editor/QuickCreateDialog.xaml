@@ -20,6 +20,11 @@
       <TextBox x:Name="ModIdBox" AutomationProperties.AutomationId="ModIdBox" Margin="0,3,0,8"/>
       <TextBlock Text="Display name" Foreground="{StaticResource Dim}" FontSize="11"/>
       <TextBox x:Name="ModNameBox" Margin="0,3,0,8"/>
+      <TextBlock Text="Kind" Foreground="{StaticResource Dim}" FontSize="11"/>
+      <ComboBox x:Name="ModTypeBox" AutomationProperties.AutomationId="ModTypeBox" SelectionChanged="ModType_SelectionChanged" Margin="0,3,0,8" Foreground="#17191C" SelectedIndex="0">
+        <ComboBoxItem Tag="code" Content="With C# code"/>
+        <ComboBoxItem Tag="content" Content="Without code: blocks, items, recipes, names"/>
+      </ComboBox>
       <Grid Margin="0,0,0,8">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <StackPanel Grid.Column="0">

@@ -78,6 +78,9 @@ namespace VsLive
                     throw new InvalidOperationException("Cannot delete the built-in player entity.");
                 sent.RemovedCreatureCodes.Add(code);
             }
+            sent.CreaturePassage = Renames(api, CreatureNames, codes, ((ServerMain)api.World).EntityTypesByCode.Keys, c => api.World.GetEntityType(c) != null, sent.RemovedCreatureCodes, _ => false);
+            foreach (var (now, old) in sent.CreaturePassage.From)
+                sent.RenamedCreatures[old] = now;
             // A slip in a code would take every living one with it. Who wants that deletes the file, or patches the creature away.
             // Without a living one there is nothing to lose: a new creature's code can be put right as often as it takes.
             var alive = sent.RemovedCreatureCodes.Count == 0 ? new HashSet<AssetLocation>()
@@ -85,11 +88,12 @@ namespace VsLive
             foreach (var (change, _) in parsedFiles)
             {
                 if (change.Deleted || state.Joining || !savedFiles.Contains(change.Loc)) continue;
-                var lost = perFileOldCodes[change].Where(c => sent.RemovedCreatureCodes.Contains(c) && alive.Contains(c)).Select(c => c.ToString()).OrderBy(c => c).ToList();
+                var lost = perFileOldCodes[change].Where(c => sent.RemovedCreatureCodes.Contains(c) && !sent.RenamedCreatures.ContainsKey(c) && alive.Contains(c)).Select(c => c.ToString()).OrderBy(c => c).ToList();
                 if (lost.Count > 0)
                     throw new Failures.FileError(change.Loc.ToString(), new InvalidOperationException(
                         $"This edit renames or takes away {string.Join(", ", lost)}, and the living ones would be gone with it. " +
-                        "Give the creature its code back. To rename it, or to do without it, press Play again, or remove the living ones first."));
+                        "Give the creature its code back, and rename it with Rename in the editor (vs_rename_asset): then they go on under the new name. " +
+                        "To do without it, press Play again, or remove the living ones first."));
             }
 
             foreach (var (change, expanded) in parsedFiles)
@@ -230,10 +234,12 @@ namespace VsLive
         }
 
         /// <summary>Puts a creature in the server's world from its data, with the settings its code has now.</summary>
-        static Entity PutIn(ICoreServerAPI api, ServerMain server, AssetLocation code, byte[] data, long chunk)
+        static Entity PutIn(ICoreServerAPI api, ServerMain server, AssetLocation code, byte[] data, long chunk, Dictionary<string, string> names = null)
         {
             var fresh = api.ClassRegistry.CreateEntity(server.EntityTypesByCode[code]);
-            fresh.FromBytes(new BinaryReader(new MemoryStream(data)), false);
+            var from = new BinaryReader(new MemoryStream(data));
+            if (names == null) fresh.FromBytes(from, false);
+            else fresh.FromBytes(from, false, names);
             var terrain = server.WorldMap.GetServerChunk(chunk);
             terrain?.AddEntity(fresh);
             if (server.LoadEntity(fresh, chunk)) return fresh;
@@ -346,6 +352,7 @@ namespace VsLive
             var priorServer = new Dictionary<AssetLocation, EntityProperties>();
             var before = new List<Before>();
             var removedEntityIds = new HashSet<long>();
+            Dictionary<string, string> priorNames = null;
             bool serverMutated = false;
             try
             {
@@ -382,7 +389,7 @@ namespace VsLive
                     if (sent.RemovedCreatureCodes.Count > 0)
                     {
                         foreach (var e in api.World.LoadedEntities.Values
-                            .Where(e => e is not EntityPlayer && e.Code != null && sent.RemovedCreatureCodes.Contains(e.Code)).ToList())
+                            .Where(e => e is not EntityPlayer && e.Code != null && sent.RemovedCreatureCodes.Contains(e.Code) && !sent.RenamedCreatures.ContainsKey(e.Code)).ToList())
                         {
                             try { LetRidersOff(e); }
                             catch (Exception off) { LiveCore.Log($"riders of {e.Code} ({e.EntityId}): {off.GetBaseException().Message}"); }
@@ -422,15 +429,21 @@ namespace VsLive
                     }
                     EngineAccess.Field(typeof(ServerMain), "entityTypesCached").SetValue(server, server.EntityTypesByCode.Values.ToList());
                     EngineAccess.Field(typeof(ServerMain), "entityCodesCached").SetValue(server, null);
+                    if (sent.RenamedCreatures.Count > 0)
+                    {
+                        priorNames = server.EntityCodeRemappings;
+                        server.EntityCodeRemappings = Led(priorNames, sent.RenamedCreatures);
+                    }
                     if (removedProps.Count > 0) ClearAnimationCache(api, removedProps);
                     SyncEntitySpawner(server,
                         sent.RemovedCreatureCodes.Select(c => new KeyValuePair<AssetLocation, EntityProperties>(c, null))
                             .Concat(sent.Creatures.Select(t => new KeyValuePair<AssetLocation, EntityProperties>(t.Code, t))));
 
-                    if (sent.UpdatedCreatureCodes.Count > 0)
+                    if (sent.UpdatedCreatureCodes.Count + sent.RenamedCreatures.Count > 0)
                     {
+                        var names = sent.RenamedCreatures.ToDictionary(r => r.Key.ToString(), r => r.Value.ToString());
                         foreach (var e in api.World.LoadedEntities.Values
-                            .Where(e => e is not EntityPlayer && e.Code != null && sent.UpdatedCreatureCodes.Contains(e.Code)).ToList())
+                            .Where(e => e is not EntityPlayer && e.Code != null && (sent.UpdatedCreatureCodes.Contains(e.Code) || sent.RenamedCreatures.ContainsKey(e.Code))).ToList())
                         {
                             var oldHealthTree = e.WatchedAttributes.GetTreeAttribute("health");
                             float? oldBaseMax = oldHealthTree?.HasAttribute("basemaxhealth") == true ? oldHealthTree.GetFloat("basemaxhealth") : null;
@@ -440,8 +453,9 @@ namespace VsLive
                             var was = new Before { Entity = e, Bed = BedPassenger.Capture(api.World, e), Data = data.ToArray(), Chunk = e.InChunkIndex3d };
                             before.Add(was);
                             TakeOut(server, e, was.Chunk);
-                            var nextType = server.EntityTypesByCode[e.Code];
-                            var fresh = PutIn(api, server, e.Code, was.Data, was.Chunk);
+                            var code = sent.RenamedCreatures.GetValueOrDefault(e.Code) ?? e.Code;
+                            var nextType = server.EntityTypesByCode[code];
+                            var fresh = PutIn(api, server, code, was.Data, was.Chunk, names);
                             was.MovedOver = true;
                             was.Bed?.Transfer(api.World, fresh);
 
@@ -476,7 +490,7 @@ namespace VsLive
                         {
                             var toDespawn = game.LoadedEntities.Values
                                 .Where(e => e is not EntityPlayer && (removedEntityIds.Contains(e.EntityId) ||
-                                    (e.Code != null && sent.RemovedCreatureCodes.Contains(e.Code))))
+                                    (e.Code != null && sent.RemovedCreatureCodes.Contains(e.Code) && !moved.Any(m => m.Id == e.EntityId))))
                                 .ToList();
                             foreach (var e in toDespawn)
                                 ModSwap.DespawnOnClient(game, e, EnumDespawnReason.Removed);
@@ -507,8 +521,19 @@ namespace VsLive
                     sent.Lines.Add($"updated creature types on both sides: {string.Join(", ", updatedCodes)} ({moved.Count} loaded migrated)");
                 if (updatedCodes.Any(c => c.Domain == "game" && c.Path == "player"))
                     sent.Lines.Add("the players in this world keep the settings they came with; a changed game:player reaches them at the next Play");
-                if (sent.RemovedCreatureCodes.Count > 0)
-                    sent.Lines.Add($"removed creature types on both sides: {string.Join(", ", sent.RemovedCreatureCodes)} ({removedEntityIds.Count} living taken out" +
+                if (sent.RenamedCreatures.Count > 0)
+                {
+                    await GameAccess.OnServer(api =>
+                    {
+                        if (GameAccess.ServerWorld == serverWorld)
+                            Went((ServerMain)serverWorld, sent.CreaturePassage, c => api.World.GetEntityType(c) != null);
+                        return true;
+                    }, PassWaitMs);
+                    sent.Lines.Add($"renamed creature types on both sides: {string.Join(", ", sent.RenamedCreatures.Select(r => $"{r.Key} is now {r.Value}"))} ({moved.Count} living go on)");
+                }
+                var removed = sent.RemovedCreatureCodes.Where(c => !sent.RenamedCreatures.ContainsKey(c)).ToList();
+                if (removed.Count > 0)
+                    sent.Lines.Add($"removed creature types on both sides: {string.Join(", ", removed)} ({removedEntityIds.Count} living taken out" +
                         (removedEntityIds.Count > 0 ? "; they come back with the type, until this world is left)" : ")"));
                 if (removedEntityIds.Count > 0)
                     Shelf.GetOrCreateValue(serverWorld).AddRange(before.Where(b => removedEntityIds.Contains(b.Entity.EntityId)));
@@ -543,6 +568,7 @@ namespace VsLive
                         EngineAccess.Field(typeof(ServerMain), "entityTypesCached").SetValue(server, server.EntityTypesByCode.Values.ToList());
                         EngineAccess.Field(typeof(ServerMain), "entityCodesCached").SetValue(server, null);
                         SyncEntitySpawner(server, priorServer);
+                        if (priorNames != null) server.EntityCodeRemappings = priorNames;
                         back = PutBack(api, server, before, sent);
                         return true;
                     }));

@@ -47,8 +47,28 @@ namespace VsLive
 
         public static bool InWorld
         {
-            get { try { return Client?.World?.Player?.Entity != null; } catch { return false; } }
+            get { try { return !ReferenceEquals(leaving, ClientWorld) && Client?.World?.Player?.Entity != null; } catch { return false; } }
         }
+
+        // The world that is about to be left. The main thread leaves it when it gets there. Until then it is still there,
+        // and "in world" would send whoever waits for the next one on into the loading of it.
+        static volatile object leaving;
+        internal static void Leaving() => leaving = ClientWorld;
+        internal static void Entered(object world) { ClientWorld = world; leaving = null; }
+        internal static void Stays() => leaving = null;
+
+        /// <summary>
+        /// This request acts as the player, or sends something through the client ("player" in Commands.json). A client
+        /// that loads would pass it on before it has signed in to its own server. That one takes any other first message
+        /// for a query, sends the client away, and the world is closed.
+        /// </summary>
+        internal static readonly AsyncLocal<bool> AsPlayer = new();
+        static bool BetweenWorlds => leaving != null || Client != null && !InWorld;
+        /// <summary>For what must not come between a world that is being left and the next one.</summary>
+        internal static void NotWhileLoading() { if (BetweenWorlds) throw Loading(); }
+        /// <summary>From the moment a world is left until its successor is made. The game has neither client nor server for a while.</summary>
+        internal static bool IsLeaving => leaving != null;
+        static ApiError Loading() => new(409, "the world is loading: wait until /status says \"in world\"");
 
         // ------------------------------------------------------------ main threads
 
@@ -110,6 +130,8 @@ namespace VsLive
                 throw new ApiError(409, side == "server" && LiveCore.IsJoinMode
                     ? $"there is no local game server (joined to external server {LiveCore.JoinAddress})"
                     : $"there is no running game {side}");
+            bool asPlayer = side == "client" && AsPlayer.Value;   // the game's thread does not know the request
+            if (asPlayer && !InWorld) throw Loading();
             var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
             // Only a queued callback can expire. Once started it owns the pass until completion.
             int claimed = 0;
@@ -118,7 +140,7 @@ namespace VsLive
             {
                 if (Interlocked.CompareExchange(ref claimed, 1, 0) != 0) return;
                 Volatile.Write(ref began, Environment.TickCount64);
-                try { done.SetResult(work(api)); }
+                try { done.SetResult(asPlayer && !InWorld ? throw Loading() : work(api)); }
                 catch (Exception e) { done.SetException(e); }
             }, "vs-live-agent");
             // On a crowded computer one step of the game can take seconds. A game that is not paused gets more time: an error
@@ -154,6 +176,17 @@ namespace VsLive
         // ------------------------------------------------------------ frames
 
         static ScreenshotRenderer shots;
+        static long pictures;
+
+        /// <summary>
+        /// Returns when the game has drawn what was changed just now: the picture it was at may still show the old, so it is
+        /// the one after that. A game that draws nothing is waited for 10 s, well within what those who ask allow for an answer.
+        /// </summary>
+        internal static async Task Drawn()
+        {
+            long until = Environment.TickCount64 + 10_000, wanted = Interlocked.Read(ref pictures) + 2;
+            while (Interlocked.Read(ref pictures) < wanted && shots != null && Client != null && Environment.TickCount64 < until) await Task.Delay(5);
+        }
         static TaskCompletionSource<(int, int, byte[])> menuShotPending;
 
         static unsafe (int, int, byte[]) ReadDefaultFramebuffer()
@@ -239,6 +272,7 @@ namespace VsLive
             // Runs on the render thread after the whole frame (world and GUI) is on the default framebuffer.
             public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
             {
+                Interlocked.Increment(ref pictures);
                 var request = Interlocked.Exchange(ref pending, null);
                 if (request == null) return;
                 try { request.SetResult(ReadDefaultFramebuffer()); }
@@ -277,6 +311,7 @@ namespace VsLive
             capi.Event.RegisterRenderer(renderer, EnumRenderStage.Done, "vs-live-screenshot");
             shots = renderer;
             capi.Event.RegisterRenderer(new DebugOverlayRenderer(), EnumRenderStage.AfterFinalComposition, "vs-live-debug-overlay");
+            Handles.Attach(capi);
             ViewportControl.RegisterHotKeys(capi);
             LiveCore.Log("agent API attached to the game client (chat and screenshots)");
         }

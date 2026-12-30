@@ -50,6 +50,8 @@ namespace VsLive.Editor
             if (main.PreviewAssetButton != null)
                 main.PreviewAssetButton.IsEnabled = main.Game.session != null && !main.Game.session.HasExited &&
                     (currentAsset?.PreviewCode != null || currentAsset?.Kind is "shape" or "sound");
+            if (main.RenameAssetButton != null)
+                main.RenameAssetButton.IsEnabled = ContentBrowserPanel.CanRename(currentAsset?.Kind, currentAsset?.Path);
             if (main.AttachDebuggerButton != null)
                 main.AttachDebuggerButton.IsEnabled = main.Game.session != null && !main.Game.session.HasExited;
             main.World.UpdateWorldTabButtons();
@@ -79,6 +81,7 @@ namespace VsLive.Editor
             if (main.UndoAssetButton != null) main.UndoAssetButton.IsEnabled = false;
             if (main.RedoAssetButton != null) main.RedoAssetButton.IsEnabled = false;
             if (main.PreviewAssetButton != null) main.PreviewAssetButton.IsEnabled = false;
+            if (main.RenameAssetButton != null) main.RenameAssetButton.IsEnabled = false;
             if (main.RawJsonToggle != null) { main.RawJsonToggle.IsChecked = false; main.RawJsonToggle.IsEnabled = false; }
             if (main.InspectorCodeButton != null) main.InspectorCodeButton.IsEnabled = false;
         }
@@ -401,7 +404,7 @@ namespace VsLive.Editor
             {
                 if (assetHistory.TryUndo(currentAsset.FullPath, out _))
                 {
-                    LoadAssetIntoInspector(currentAsset.Path);
+                    LoadAssetIntoInspector(AssetModel.ForwardRel(main.paths.ModDir, assetHistory.Follow(currentAsset.FullPath)));
                     InvalidateAssetCodeCache();
                     main.Problems.RefreshDoctorProblems();
                     main.Browser.RefreshContentBrowser();
@@ -422,7 +425,7 @@ namespace VsLive.Editor
             {
                 if (assetHistory.TryRedo(currentAsset.FullPath, out _))
                 {
-                    LoadAssetIntoInspector(currentAsset.Path);
+                    LoadAssetIntoInspector(AssetModel.ForwardRel(main.paths.ModDir, assetHistory.Follow(currentAsset.FullPath)));
                     InvalidateAssetCodeCache();
                     main.Problems.RefreshDoctorProblems();
                     main.Browser.RefreshContentBrowser();
@@ -484,7 +487,8 @@ namespace VsLive.Editor
                 return null;
 
             string desiredKind = kindHint?.Trim().ToLowerInvariant();
-            string prefixMatch = null;
+            // Of lamp and lamp-post, lamp-post-oak is one of the second.
+            (string Path, int Length) prefix = default;
             foreach (var entry in assetCodeCache)
             {
                 if (!string.IsNullOrEmpty(desiredKind) && desiredKind is "block" or "item" or "creature"
@@ -492,10 +496,10 @@ namespace VsLive.Editor
                     continue;
                 if (string.Equals(entry.CleanCode, targetCode, StringComparison.OrdinalIgnoreCase))
                     return entry.Path;
-                if (prefixMatch == null && targetCode.StartsWith(entry.CleanCode + "-", StringComparison.OrdinalIgnoreCase))
-                    prefixMatch = entry.Path;
+                if (entry.CleanCode.Length > prefix.Length && targetCode.StartsWith(entry.CleanCode + "-", StringComparison.OrdinalIgnoreCase))
+                    prefix = (entry.Path, entry.CleanCode.Length);
             }
-            return prefixMatch;
+            return prefix.Path;
         }
 
         internal void RawJsonToggle_Click(object sender, RoutedEventArgs e)
@@ -546,6 +550,50 @@ namespace VsLive.Editor
             return FormatInspectedResponse(updated);
         }
 
+        /// <summary>The boxes that were shaped in the viewport, with their files before and after.</summary>
+        readonly List<(string Path, byte[] Before, byte[] After)> shaped = new();
+
+        internal bool HasUnsavedText => currentAsset != null && (inspectorBindings.Any(kv => !string.Equals(kv.Value.InitialValue, kv.Value.ReadValue(), StringComparison.Ordinal))
+            || main.RawJsonToggle?.IsChecked == true && main.RawJsonBox.Text.ReplaceLineEndings() != (currentAsset.RawText ?? "").ReplaceLineEndings());
+
+        /// <summary>Writes a box that was shaped in the viewport into the block's file, as one edit that can be undone.</summary>
+        internal void ShapeBlock(string json)
+        {
+            string code = null;
+            try
+            {
+                var told = JsonNode.Parse(json);
+                code = (string)told["code"];
+                var path = ResolveAssetPathForCode(code, "block") ?? throw new InvalidOperationException("it is not a block of the mod that is open here.");
+                if (HasUnsavedText) throw new InvalidOperationException($"the inspector has changes to {currentAsset.Path} that are not saved. Save them first, or choose the file again to drop them.");
+                var file = AssetModel.SafeResolveInside(main.paths.ModDir, path);
+                if ((bool?)told["undo"] == true)
+                {
+                    int last = shaped.FindLastIndex(s => s.Path == path);
+                    if (last < 0) throw new InvalidOperationException("no box of it was shaped here that could go back.");
+                    if (!assetHistory.TryTakeBack(file, shaped[last].Before, shaped[last].After))
+                        throw new InvalidOperationException($"{path} was changed after its box, so only the box cannot go back. Undo the later change first.");
+                    shaped.RemoveAt(last);
+                    ShowChanged(path, "undo");
+                    return;
+                }
+                double[] Edges(string of) => told[of].AsArray().Select(n => (double)n).ToArray();
+                var before = File.ReadAllBytes(file);
+                var text = File.ReadAllText(file);
+                var block = Newtonsoft.Json.Linq.JToken.Parse(text, AssetModel.RelaxedJson) as Newtonsoft.Json.Linq.JObject ?? throw new InvalidOperationException($"{path} holds a list and not one block.");
+                var (changes, shared) = BlockBoxes.Change(block, code, (int)told["hit"], (int)told["pick"], Edges("was"), Edges("now"));
+                EditAsset(new JsonObject { ["path"] = path, ["raw_text"] = CommentPreservingJson.ApplyUpdates(text, changes) });
+                shaped.Add((path, before, File.ReadAllBytes(file)));
+                main.SetStatus($"The box of {code} is saved in {Path.GetFileName(path)}{(shared == null ? "" : $". It is also the box of {shared}")}", "Good");
+            }
+            catch (Exception e)   // whatever is wrong with that file, the editor goes on and the game shows the old box
+            {
+                _ = main.Game.SetViewportSafeAsync(new JsonObject { ["box_refused"] = $"The box was not changed: {e.Message}" });
+                main.SetStatus($"The box of {code} was not changed: {e.Message}", "Bad");
+                main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), "Box not changed", "Bad", $"{code}: {e.Message}");
+            }
+        }
+
         public object AssetHistory(string action, string relPath)
         {
             var targetRel = string.IsNullOrWhiteSpace(relPath) ? currentAsset?.Path : relPath;
@@ -560,8 +608,13 @@ namespace VsLive.Editor
             };
             if (!changed)
                 throw new InvalidOperationException($"Nothing to {action} for {targetRel}.");
+            main.Files.RefreshFileTreePreservingSelection();
+            return ShowChanged(AssetModel.ForwardRel(main.paths.ModDir, assetHistory.Follow(fullPath)), action);
+        }
 
-            var inspected = AssetModel.InspectAsset(main.paths.ModDir, AssetModel.ForwardRel(main.paths.ModDir, fullPath), assetHistory, liveSchema, main.paths.GameDir);
+        object ShowChanged(string path, string action)
+        {
+            var inspected = AssetModel.InspectAsset(main.paths.ModDir, path, assetHistory, liveSchema, main.paths.GameDir);
             ApplyInspectedModel(inspected, focusTab: true);
             InvalidateAssetCodeCache();
             main.Problems.RefreshDoctorProblems();

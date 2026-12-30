@@ -183,6 +183,8 @@ namespace VsLive
             if (LiveCore.IsJoinMode)
                 throw new ApiError(409, $"there is no local game server (joined to external server {LiveCore.JoinAddress})");
             JoinRecovery.Check();
+            GameAccess.NotWhileLoading();   // it would open a second world over the one that is coming
+            if (string.IsNullOrWhiteSpace(src)) throw new ApiError(400, "mod is missing: the folder of the mod to open");
             if (runDir == null) throw new ApiError(409, "the engine was not started by the editor (VSLIVE_RUN_DIR is not set)");
             src = Path.TrimEndingDirectorySeparator(Path.GetFullPath(src));
             if (!File.Exists(Path.Combine(src, "modinfo.json"))) throw new ApiError(400, "not a mod folder (no modinfo.json): " + src);
@@ -237,7 +239,9 @@ namespace VsLive
                 var now = EngineAccess.Field(screenManagerType, "CurrentScreen").GetValue(screenManager);
                 if (now != null && runningType.IsInstanceOfType(now))
                     EngineAccess.Method(runningType, "ReloadWorld").Invoke(now, new object[] { "ModWerks: reloading the world" });
+                else GameAccess.Stays();
             };
+            GameAccess.Leaving();
             EngineAccess.Method(screenManagerType, "EnqueueMainThreadTask", new[] { typeof(Action) }).Invoke(null, new object[] { go });
             LiveCore.Log($"reloading world {world} inside the running engine");
             return new { reloading = world, note = "the engine is leaving the world and entering it again; poll /status until it is in world" };
@@ -279,6 +283,7 @@ namespace VsLive
                     EngineAccess.Method(screenManagerType, "ConnectToSingleplayer").Invoke(screenManager, new[] { args });
                 }
             };
+            GameAccess.Leaving();
             EngineAccess.Method(screenManagerType, "EnqueueMainThreadTask", new[] { typeof(Action) }).Invoke(null, new object[] { go });
             LiveCore.Log($"opening mod {name} in world {world} inside the running engine ({compiled})");
             return new { opening = name, world, compiled, joined = false, note = "the engine is entering the mod's world; it loads every mod that world records. Poll /status until it is in world" };

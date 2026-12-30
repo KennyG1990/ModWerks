@@ -55,14 +55,14 @@ namespace VsLive.Authoring
             AssetModel.ValidateSemVer(version);
             name = string.IsNullOrWhiteSpace(name) ? folder : name.Trim();
             type = string.IsNullOrWhiteSpace(type) ? "code" : type.Trim().ToLowerInvariant();
-            if (type == "content")
-                throw new ArgumentException("Content-only mods without a ModSystem are not yet supported by live join/packaging; use type 'code' (ModWerks generates an empty starter ModSystem automatically so you write zero C#).");
-            if (type != "code")
-                throw new ArgumentException($"Unsupported mod type '{type}' for Quick Create; use 'code'.");
+            if (type is not ("code" or "content"))
+                throw new ArgumentException($"Unsupported mod type '{type}' for Quick Create; use 'code', or 'content' for a mod without C#.");
 
             side = string.IsNullOrWhiteSpace(side) ? "Universal" : side.Trim();
             if (side is not ("Universal" or "Server" or "Client"))
                 throw new ArgumentException("Side must be Universal, Server, or Client.");
+            if (type == "content" && side != "Universal")
+                throw new ArgumentException($"A mod without code is on both sides, whatever its side says. Leave out the side, or use type 'code' for a mod of the {side.ToLowerInvariant()} alone.");
 
             var parentFull = Path.GetFullPath(parentDir);
             Directory.CreateDirectory(parentFull);
@@ -76,7 +76,7 @@ namespace VsLive.Authoring
             Directory.CreateDirectory(modDir);
             var modinfo = new JObject
             {
-                ["type"] = "code",
+                ["type"] = type,
                 ["modid"] = modId,
                 ["name"] = name,
                 ["version"] = version,
@@ -97,7 +97,7 @@ namespace {{safeNs}}
     }
 }
 """;
-            File.WriteAllText(Path.Combine(modDir, safeNs + "ModSystem.cs"), cs.Replace("\r\n", "\n"), new UTF8Encoding(false));
+            if (type == "code") File.WriteAllText(Path.Combine(modDir, safeNs + "ModSystem.cs"), cs.Replace("\r\n", "\n"), new UTF8Encoding(false));
 
             var langDir = Path.Combine(modDir, "assets", modId, "lang");
             Directory.CreateDirectory(langDir);
@@ -113,7 +113,7 @@ namespace {{safeNs}}
             return AssetModel.ReadProjectInfo(modDir);
         }
 
-        public static (string RelPath, string FullPath, string FullCode, List<string> Findings) CreateAsset(string modDir, string kind, SysJsonObject spec, string gameDir = null)
+        public static (string RelPath, string FullPath, string FullCode, List<string> Findings) CreateAsset(string modDir, string kind, SysJsonObject spec, string gameDir = null, string dataPath = null)
         {
             var project = AssetModel.ReadProjectInfo(modDir)
                 ?? throw new InvalidOperationException("Open a valid mod with modinfo.json before creating an asset.");
@@ -139,6 +139,7 @@ namespace {{safeNs}}
 
             string code = Str(spec, "code");
             AssetModel.ValidateCode(code);
+            AssetRename.CheckNew(modDir, project.ModId, kind, code, dataPath);
             string displayName = Str(spec, "display_name") ?? Str(spec, "name") ?? HumanName(code);
             string modId = project.ModId;
             string fullCode = $"{modId}:{code}";

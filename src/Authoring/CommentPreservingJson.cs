@@ -302,7 +302,7 @@ namespace VsLive.Authoring
         static bool HasComment(string text)
         {
             for (int pos = 0; pos < text.Length; pos++)
-                if (text[pos] == '"') pos = SkipString(text, pos) - 1;
+                if (IsQuote(text[pos])) pos = SkipString(text, pos) - 1;
                 else if (text[pos] == '/' && pos + 1 < text.Length && text[pos + 1] is '/' or '*') return true;
             return false;
         }
@@ -429,7 +429,7 @@ namespace VsLive.Authoring
 
                 int keyStart = pos;
                 string key;
-                if (text[pos] == '"')
+                if (IsQuote(text[pos]))
                 {
                     int keyEnd = SkipString(text, pos);
                     key = JsonConvert.DeserializeObject<string>(text[pos..keyEnd]);
@@ -484,7 +484,7 @@ namespace VsLive.Authoring
         {
             if (valStart >= limit) throw new InvalidDataException("Unexpected end of JSON value.");
             char ch = text[valStart];
-            if (ch == '"') return SkipString(text, valStart);
+            if (IsQuote(ch)) return SkipString(text, valStart);
             if (ch == '{') return FindClosingDelimiter(text, valStart, '{', '}') + 1;
             if (ch == '[') return FindClosingDelimiter(text, valStart, '[', ']') + 1;
 
@@ -506,7 +506,7 @@ namespace VsLive.Authoring
             while (pos < text.Length)
             {
                 char c = text[pos];
-                if (c == '"') { pos = SkipString(text, pos); continue; }
+                if (IsQuote(c)) { pos = SkipString(text, pos); continue; }
                 if (c == '/' && pos + 1 < text.Length)
                 {
                     if (text[pos + 1] == '/') { pos = SkipLineComment(text, pos); continue; }
@@ -523,13 +523,16 @@ namespace VsLive.Authoring
             throw new InvalidDataException($"Unclosed '{openChar}' in JSON.");
         }
 
+        // The game takes both, and each may stand inside the other.
+        static bool IsQuote(char c) => c is '"' or '\'';
+
         static int SkipString(string text, int quotePos)
         {
             int pos = quotePos + 1;
             while (pos < text.Length)
             {
                 if (text[pos] == '\\') { pos += 2; continue; }
-                if (text[pos] == '"') return pos + 1;
+                if (text[pos] == text[quotePos]) return pos + 1;
                 pos++;
             }
             throw new InvalidDataException("Unterminated string literal in JSON.");

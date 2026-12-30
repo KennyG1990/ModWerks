@@ -67,6 +67,14 @@ namespace VsLive.Editor
             };
         }
 
+        /// <summary>The window that is open in front of the editor, for a picture of it. The ones above stay a person's own: they show codes.</summary>
+        internal Window InFront()
+        {
+            var front = Application.Current.Windows.OfType<Window>().LastOrDefault(w => !ReferenceEquals(w, main) && w.IsVisible && w is not AvalonDock.Controls.LayoutFloatingWindowControl)
+                ?? throw new InvalidOperationException("No window is open in front of the editor. Target editor shows the editor itself.");
+            return !UserOnly(front, front) ? front : throw new InvalidOperationException($"The window {front.Title} is for the person at the computer.");
+        }
+
         /// <summary>
         /// What decides who may drive the editor: the approval and Plugins windows, and everything on the Agents tab.
         /// Nothing sent over HTTP can use it.

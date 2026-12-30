@@ -158,8 +158,8 @@ namespace VsLive
                 if (server != null)
                     await GameAccess.OnServer(sapi => { ModJoin.FinishServer(sapi, server, firstJoin: false); CheckChannelNames(sapi.Network, server.ChannelsBefore); return 0; }, Wait);
                 if (client != null)
-                    await GameAccess.OnClient(capi => { ModJoin.FinishClient(capi, client, firstJoin: false); HeldTimers.End(capi, client.Mod.Assembly); return 0; }, Wait);
-                await GameAccess.OnServer(sapi => { HeldTimers.End(sapi, server?.Mod.Assembly); ModJoin.SendChannels(sapi); return 0; }, Wait);
+                    await GameAccess.OnClient(capi => { ModJoin.FinishClient(capi, client, firstJoin: false); HeldMod.End(capi, client.Mod.Info.ModID); return 0; }, Wait);
+                await GameAccess.OnServer(sapi => { if (server != null) HeldMod.End(sapi, server.Mod.Info.ModID); ModJoin.SendChannels(sapi); return 0; }, Wait);
                 channelsHeld = false;
                 // Reverse maps are still needed while existing entities are saved and moved.
                 if (server != null)
@@ -201,6 +201,7 @@ namespace VsLive
             var oldMod = loader.Mods.OfType<ModContainer>().FirstOrDefault(m => m.Assembly == old);
             if (oldMod == null) return null;
             var oldSystems = oldMod.Systems.ToList();
+            HeldMod.Begin(api, oldMod.Info.ModID, old);   // its items and creatures stand in the world until the new build has them
 
             // Their world data goes into the save, as when the world is saved.
             if (api is ICoreServerAPI && restoring == null)
@@ -306,6 +307,9 @@ namespace VsLive
             d.GetInvocationList().Any(x => x.Method.DeclaringType?.Assembly == old || x.Target?.GetType().Assembly == old);
 
         static bool IsOld(object o, Assembly old) => o != null && o.GetType().Assembly == old;
+
+        internal static bool DrawnBy(IRenderer renderer, Assembly code) =>
+            IsOld(renderer, code) || renderer is DummyRenderer { action: not null } dummy && FromOld(dummy.action, code);
 
         static IEnumerable<Delegate> Handlers(object owner, string name) =>
             (EngineAccess.Field(owner.GetType(), name)?.GetValue(owner) as Delegate)?.GetInvocationList() ?? Enumerable.Empty<Delegate>();

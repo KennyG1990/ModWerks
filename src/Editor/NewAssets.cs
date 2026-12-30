@@ -8,7 +8,7 @@ namespace VsLive.Editor
     {
         internal async void QuickCreate_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = QuickCreateDialog.ForQuickAsset(main.paths.ModDir, gameDir: main.paths.GameDir);
+            var dlg = QuickCreateDialog.ForQuickAsset(main.paths.ModDir, gameDir: main.paths.GameDir, dataPath: main.paths.DataPath);
             dlg.Owner = main;
             if (dlg.ShowDialog() != true) return;
             var asset = dlg.CreatedAsset;
@@ -74,7 +74,7 @@ namespace VsLive.Editor
             var spec = obj["spec"] as JsonObject ?? obj;
             bool select = obj["select_in_inspector"]?.GetValue<bool>() ?? true;
 
-            var (relPath, fullPath, fullCode, findings) = QuickCreate.CreateAsset(main.paths.ModDir, kind, spec, main.paths.GameDir);
+            var (relPath, fullPath, fullCode, findings) = QuickCreate.CreateAsset(main.paths.ModDir, kind, spec, main.paths.GameDir, main.paths.DataPath);
             if (string.Equals(kind, "code", StringComparison.OrdinalIgnoreCase))
                 await main.Code.SyncCodeWorkspaceCoreAsync();
             main.Files.RefreshFileTreePreservingSelection();

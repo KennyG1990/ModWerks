@@ -43,6 +43,9 @@ namespace VsLive
             public readonly List<EntityProperties> Creatures = new();
             public readonly HashSet<AssetLocation> UpdatedCreatureCodes = new();
             public readonly HashSet<AssetLocation> RemovedCreatureCodes = new();
+            /// <summary>Old names, each with the one that took its place (RENAME-1).</summary>
+            public readonly Dictionary<AssetLocation, AssetLocation> RenamedItems = new(), RenamedBlocks = new(), RenamedCreatures = new();
+            internal Passage CreaturePassage;
             public readonly List<Packet_EntityType> CreaturePackets = new();
             public readonly List<EntityProperties> ClientCreatures = new();
             public readonly HashSet<int> ReplacedBlockIds = new(), ReplacedItemIds = new();   // ids that held a type before
@@ -896,13 +899,53 @@ namespace VsLive
             foreach (var file in itemFiles) Remember(file.Loc, file.Now.Select(i => i.Code), file.Gone);
             foreach (var file in blockFiles) Remember(file.Loc, file.Now.Select(b => b.Code), file.Gone);
             List<CollectibleObject> touched;
+            static HashSet<AssetLocation> Gone(IEnumerable<(List<AssetLocation> Gone, IEnumerable<AssetLocation> Now)> files) =>
+                files.SelectMany(f => f.Gone).Except(files.SelectMany(f => f.Now)).ToHashSet();
+            bool HasItem(AssetLocation c) => server.ItemsByCode.TryGetValue(c, out var i) && !i.IsMissing;
+            bool HasBlock(AssetLocation c) => server.BlocksByCode.TryGetValue(c, out var b) && !b.IsMissing;
+            var itemPassage = Renames(sapi, ItemNames, itemFiles.SelectMany(f => f.Now).Select(i => i.Code), server.ItemsByCode.Keys, HasItem,
+                Gone(itemFiles.Select(f => (f.Gone, f.Now.Select(i => i.Code))).ToList()), c => server.ItemsByCode.GetValueOrDefault(c)?.IsMissing == true);
+            var blockPassage = Renames(sapi, BlockNames, blockFiles.SelectMany(f => f.Now).Select(b => b.Code), server.BlocksByCode.Keys, HasBlock,
+                Gone(blockFiles.Select(f => (f.Gone, f.Now.Select(b => b.Code))).ToList()), c => server.BlocksByCode.GetValueOrDefault(c)?.IsMissing == true);
+            var (movedItems, movedBlocks) = (itemPassage.From, blockPassage.From);
+            // As the engine does at startup for a code the save has and the assets do not: the id keeps a
+            // placeholder, so stacks and copies of it survive and come back when the file does.
+            static Item MissingItem(AssetLocation code, int id) => new()
+            {
+                Textures = new Dictionary<string, CompositeTexture> { ["all"] = new CompositeTexture(new AssetLocation("unknown")) },
+                IsMissing = true, Code = code, ItemId = id,
+            };
+            static Block MissingBlock(AssetLocation code, int id) => new()
+            {
+                Textures = new FastSmallDictionary<string, CompositeTexture>("all", new CompositeTexture(new AssetLocation("unknown"))),
+                Code = code, BlockId = id, DrawType = EnumDrawType.Cube, MatterState = EnumMatterState.Solid,
+                IsMissing = true, Replaceable = 1, Sounds = new BlockSounds(),
+            };
             try
             {
                 foreach (var (_, now, gone) in itemFiles)
                 {
                     foreach (var item in now)
                     {
-                        if (server.ItemsByCode.TryGetValue(item.Code, out var had))
+                        if (movedItems.TryGetValue(item.Code, out var old) && server.ItemsByCode.TryGetValue(old, out var was))
+                        {
+                            var once = server.ItemsByCode.GetValueOrDefault(item.Code);   // the world had one of the new name before
+                            item.ItemId = was.ItemId;
+                            Replace(server.Items, server.ItemsByCode, was, item, oldItems);
+                            server.ItemsByCode.Remove(old);
+                            newItems.Add(item);
+                            if (once != null)
+                            {
+                                // Two numbers cannot have one name. That deleted one is told apart by the name that is free now.
+                                var other = MissingItem(old, once.ItemId);
+                                Replace(server.Items, server.ItemsByCode, once, other, oldItems);
+                                items.Add(other);
+                                newItems.Add(other);
+                            }
+                            sent.RenamedItems[old] = item.Code;
+                            sent.Lines.Add($"item {old} is now {item.Code} (id {item.ItemId}; every stack of it goes on)");
+                        }
+                        else if (server.ItemsByCode.TryGetValue(item.Code, out var had))
                         {
                             item.ItemId = had.ItemId;
                             Replace(server.Items, server.ItemsByCode, had, item, oldItems);
@@ -916,16 +959,10 @@ namespace VsLive
                         }
                         items.Add(item);
                     }
-                    foreach (var code in gone.Except(now.Select(i => i.Code)))
+                    foreach (var code in gone.Except(now.Select(i => i.Code)).Where(c => !movedItems.ContainsValue(c)))
                     {
                         if (!server.ItemsByCode.TryGetValue(code, out var had) || had.IsMissing) continue;
-                        // As the engine does at startup for a code the save has and the assets do not: the id keeps a
-                        // placeholder, so stacks of it survive and come back when the file does.
-                        var placeholder = new Item
-                        {
-                            Textures = new Dictionary<string, CompositeTexture> { ["all"] = new CompositeTexture(new AssetLocation("unknown")) },
-                            IsMissing = true, Code = had.Code, ItemId = had.ItemId,
-                        };
+                        var placeholder = MissingItem(had.Code, had.ItemId);
                         Replace(server.Items, server.ItemsByCode, had, placeholder, oldItems);
                         items.Add(placeholder);
                         sent.Lines.Add($"removed item {code} (id {had.ItemId} keeps a placeholder)");
@@ -935,7 +972,25 @@ namespace VsLive
                 {
                     foreach (var block in now)
                     {
-                        if (server.BlocksByCode.TryGetValue(block.Code, out var had))
+                        if (movedBlocks.TryGetValue(block.Code, out var old) && server.BlocksByCode.TryGetValue(old, out var was))
+                        {
+                            var once = server.BlocksByCode.GetValueOrDefault(block.Code);
+                            block.BlockId = was.BlockId;
+                            block.Sounds ??= new BlockSounds();
+                            Replace(server.Blocks, server.BlocksByCode, was, block, oldBlocks);
+                            server.BlocksByCode.Remove(old);
+                            newBlocks.Add(block);
+                            if (once != null)
+                            {
+                                var other = MissingBlock(old, once.BlockId);
+                                Replace(server.Blocks, server.BlocksByCode, once, other, oldBlocks);
+                                blocks.Add(other);
+                                newBlocks.Add(other);
+                            }
+                            sent.RenamedBlocks[old] = block.Code;
+                            sent.Lines.Add($"block {old} is now {block.Code} (id {block.BlockId}; every placed copy and stack goes on)");
+                        }
+                        else if (server.BlocksByCode.TryGetValue(block.Code, out var had))
                         {
                             block.BlockId = had.BlockId;
                             block.Sounds ??= new BlockSounds();   // RegisterBlock does this for new blocks
@@ -950,15 +1005,10 @@ namespace VsLive
                         }
                         blocks.Add(block);
                     }
-                    foreach (var code in gone.Except(now.Select(b => b.Code)))
+                    foreach (var code in gone.Except(now.Select(b => b.Code)).Where(c => !movedBlocks.ContainsValue(c)))
                     {
                         if (!server.BlocksByCode.TryGetValue(code, out var had) || had.IsMissing) continue;
-                        var placeholder = new Block
-                        {
-                            Textures = new FastSmallDictionary<string, CompositeTexture>("all", new CompositeTexture(new AssetLocation("unknown"))),
-                            Code = had.Code, BlockId = had.BlockId, DrawType = EnumDrawType.Cube, MatterState = EnumMatterState.Solid,
-                            IsMissing = true, Replaceable = 1, Sounds = new BlockSounds(),
-                        };
+                        var placeholder = MissingBlock(had.Code, had.BlockId);
                         Replace(server.Blocks, server.BlocksByCode, had, placeholder, oldBlocks);
                         blocks.Add(placeholder);
                         sent.Lines.Add($"removed block {code} (id {had.BlockId} keeps a placeholder; placed copies stay)");
@@ -998,6 +1048,10 @@ namespace VsLive
                 if (touched.Count > 0)
                 {
                     StoreIds(server, newBlocks, newItems);
+                    Went(server, itemPassage, HasItem);
+                    Went(server, blockPassage, HasBlock);
+                    foreach (var (old, now) in HadNames(sapi, ItemNames, items.Where(i => !i.IsMissing).Select(i => i.Code).ToList()).Where(n => !server.ItemsByCode.ContainsKey(n.Old))) sent.RenamedItems.TryAdd(old, now);
+                    foreach (var (old, now) in HadNames(sapi, BlockNames, blocks.Where(b => !b.IsMissing).Select(b => b.Code).ToList()).Where(n => !server.BlocksByCode.ContainsKey(n.Old))) sent.RenamedBlocks.TryAdd(old, now);
                     // The old types go only once the new ones work.
                     foreach (var old in oldItems.Values.Cast<CollectibleObject>().Concat(oldBlocks.Values)) Quietly(() => old.OnUnloaded(sapi));
                 }
@@ -1008,6 +1062,8 @@ namespace VsLive
                 Quietly(() => sent.ServerWorldConfigRollback?.Invoke());
                 Quietly(() => sent.CharacterRollback?.Invoke());
                 // A type that failed to load puts every replaced type back; a type added on a new id stays unused.
+                foreach (var code in sent.RenamedItems.Values) server.ItemsByCode.Remove(code);
+                foreach (var code in sent.RenamedBlocks.Values) server.BlocksByCode.Remove(code);
                 foreach (var (id, had) in oldItems) { server.Items[id] = had; server.ItemsByCode[had.Code] = had; }
                 foreach (var (id, had) in oldBlocks) { server.Blocks[id] = had; server.BlocksByCode[had.Code] = had; }
                 throw;
@@ -1196,22 +1252,26 @@ namespace VsLive
         /// <summary>Records the new ids in the savegame's code maps, so the next start puts each back on its id.</summary>
         static void StoreIds(ServerMain server, List<Block> blocks, List<Item> items)
         {
-            if (blocks.Count + items.Count == 0) return;
+            if (blocks.Count > 0) StoredIds(server, true, map => { foreach (var b in blocks) map[b.BlockId] = b.Code; return true; });
+            if (items.Count > 0) StoredIds(server, false, map => { foreach (var i in items) map[i.ItemId] = i.Code; return true; });
+        }
+
+        /// <summary>The numbers of the save with their names. Stored again when the change says that it changed something.</summary>
+        static void StoredIds(ServerMain server, bool blocks, System.Func<Dictionary<int, AssetLocation>, bool> change)
+        {
             var systems = (IEnumerable)EngineAccess.Field(typeof(ServerMain), "Systems").GetValue(server);
             foreach (var system in systems)
             {
                 var name = system.GetType().Name;
-                if (name == "ServerSystemBlockIdRemapper" && blocks.Count > 0)
+                if (blocks && name == "ServerSystemBlockIdRemapper")
                 {
                     var map = (Dictionary<int, AssetLocation>)EngineAccess.Method(system.GetType(), "LoadStoredBlockCodesById").Invoke(system, null);
-                    foreach (var b in blocks) map[b.BlockId] = b.Code;
-                    EngineAccess.Method(system.GetType(), "StoreBlockCodesById").Invoke(system, new object[] { map });
+                    if (map != null && change(map)) EngineAccess.Method(system.GetType(), "StoreBlockCodesById").Invoke(system, new object[] { map });
                 }
-                else if (name == "ServerSystemItemIdRemapper" && items.Count > 0)
+                else if (!blocks && name == "ServerSystemItemIdRemapper")
                 {
                     var map = (Dictionary<int, AssetLocation>)EngineAccess.Method(system.GetType(), "LoadStoredItemCodesById").Invoke(system, null);
-                    foreach (var i in items) map[i.ItemId] = i.Code;
-                    EngineAccess.Method(system.GetType(), "StoreItemCodesById").Invoke(system, new object[] { map });
+                    if (map != null && change(map)) EngineAccess.Method(system.GetType(), "StoreItemCodesById").Invoke(system, new object[] { map });
                 }
             }
         }
@@ -1224,7 +1284,7 @@ namespace VsLive
         {
             var (oldBlocks, sent) = (pass.OldBlocks, pass.Sent);
             int copies = 0;
-            foreach (var (_, chunk) in pass.Chunks) RepointDecors(chunk, server);
+            foreach (var (_, chunk) in pass.Chunks) RepointDecors(chunk, server, oldBlocks.ContainsKey);
             var byKey = pass.Chunks.ToDictionary(c => c.Key, c => c.Chunk);
             foreach (var (key, indices) in found)
             {
@@ -1328,13 +1388,14 @@ namespace VsLive
             fresh.Initialize(api);
         }
 
-        static void RepointDecors(IWorldChunk chunk, IWorldAccessor world)
+        /// <param name="replaced">Whether the block of this number was replaced. It may have a new name now.</param>
+        static void RepointDecors(IWorldChunk chunk, IWorldAccessor world, System.Func<int, bool> replaced)
         {
             if (chunk is not WorldChunk wc || wc.Decors == null) return;
             foreach (var k in wc.Decors.Keys.ToList())
             {
                 var d = wc.Decors[k];
-                if (d != null && world.Blocks[d.Id] != d && world.Blocks[d.Id].Code == d.Code) wc.Decors[k] = world.Blocks[d.Id];
+                if (d != null && world.Blocks[d.Id] != d && (world.Blocks[d.Id].Code == d.Code || replaced(d.Id))) wc.Decors[k] = world.Blocks[d.Id];
             }
         }
 

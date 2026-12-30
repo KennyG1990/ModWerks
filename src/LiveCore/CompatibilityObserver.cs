@@ -74,6 +74,9 @@ namespace VsLive
             if (___RunPhase != EnumServerRunPhase.RunGame || __instance.exitState.Exit) return;
             if (!Path.GetFullPath(GamePaths.DataPath).TrimEnd(Path.DirectorySeparatorChar)
                 .Equals(profile, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Unexpected server profile");
+            // A mod without code has no system that could be seen starting.
+            foreach (var mod in ((IWorldAccessor)__instance).Api.ModLoader.Mods)
+                if (mod.Info.Type == EnumModType.Content && selected.Contains(mod.Info.ModID)) versions[mod.Info.ModID] = mod.Info.Version;
             File.WriteAllText(Path.Combine(profile, "observed.json"),
                 JsonSerializer.Serialize(new Snapshot(versions, order.ToArray(), errors.ToArray())));
             // Return through ServerProgram's ordinary shutdown and save path.

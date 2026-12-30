@@ -62,6 +62,24 @@
                   ToolTip="Teleport the player to the ejected camera position and return to normal control">
             <TextBlock Text="Move here"/>
           </Button>
+          <Button x:Name="MoveHandlesButton" Click="MoveHandles_Click" Visibility="Collapsed"
+                  AutomationProperties.AutomationId="MoveHandlesButton"
+                  AutomationProperties.Name="Move with arrows"
+                  ToolTip="Arrows on what is picked: drag one to move it. Key 1 in the game's view. Ctrl moves a creature in steps, Escape puts it back, Ctrl+Z undoes the last move.">
+            <TextBlock Text="Move (1)"/>
+          </Button>
+          <Button x:Name="TurnHandlesButton" Click="TurnHandles_Click" Visibility="Collapsed"
+                  AutomationProperties.AutomationId="TurnHandlesButton"
+                  AutomationProperties.Name="Turn with a ring"
+                  ToolTip="A ring around the picked creature: drag it to turn the creature. Key 2 in the game's view. Ctrl turns in steps.">
+            <TextBlock Text="Turn (2)"/>
+          </Button>
+          <Button x:Name="BoxHandlesButton" Click="BoxHandles_Click" Visibility="Collapsed"
+                  AutomationProperties.AutomationId="BoxHandlesButton"
+                  AutomationProperties.Name="Shape a block's boxes"
+                  ToolTip="The boxes of the picked block: orange is what a player bumps into, blue is only what the mouse picks. Drag a face; the new box is saved in the block's file. Key 3 in the game's view, Ctrl+Z undoes.">
+            <TextBlock Text="Boxes (3)"/>
+          </Button>
           <Button x:Name="GizmosButton" Click="Gizmos_Click" IsEnabled="False"
                   AutomationProperties.AutomationId="GizmosButton"
                   AutomationProperties.Name="Toggle debug gizmos"
@@ -163,6 +181,9 @@
                                 Padding="6,2" Content="Copy to mod…" AutomationProperties.Name="Copy vanilla asset to mod"/>
                         <Button x:Name="ContentDuplicateButton" Click="ContentDuplicate_Click" IsEnabled="False"
                                 Padding="6,2" Content="Duplicate…" AutomationProperties.Name="Duplicate mod asset"/>
+                        <Button x:Name="ContentRenameButton" Click="ContentRename_Click" IsEnabled="False"
+                                Padding="6,2" Content="Uses / rename…" AutomationProperties.Name="Uses and rename of mod asset"
+                                ToolTip="What names this asset, and a new name for it everywhere at once"/>
                         <Button x:Name="ContentDeleteButton" Click="ContentDelete_Click" IsEnabled="False"
                                 Padding="6,2" Content="Delete" AutomationProperties.Name="Delete mod asset"/>
                       </WrapPanel>
@@ -278,6 +299,47 @@
                       </DockPanel>
                       <ListBox x:Name="ProblemsList" Foreground="{StaticResource Text}"
                                MouseDoubleClick="ProblemsList_DoubleClick" AutomationProperties.Name="Problems list"/>
+                    </DockPanel>
+                  </TabItem>
+                  <TabItem x:Name="PerformanceTab" Header="Performance" AutomationProperties.AutomationId="PerformanceTab">
+                    <DockPanel Background="{StaticResource Bg}" Margin="6">
+                      <Button x:Name="MeasureCostButton" DockPanel.Dock="Top" HorizontalAlignment="Left" Click="MeasureCost_Click" Padding="8,2" Margin="0,0,0,6"
+                              Content="Measure 5 s" AutomationProperties.Name="Measure what each mod costs"/>
+                      <TextBlock x:Name="CostSummary" DockPanel.Dock="Top" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                                 Text="Shows what each mod takes of a server tick and of a picture. Play as usual while it measures."/>
+                      <Grid DockPanel.Dock="Top" Margin="6,0,24,2">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition/><ColumnDefinition Width="52"/><ColumnDefinition Width="52"/><ColumnDefinition Width="52"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="milliseconds" Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="tick" Foreground="{StaticResource Dim}" FontSize="11" TextAlignment="Right"/>
+                        <TextBlock Grid.Column="2" Text="worst" Foreground="{StaticResource Dim}" FontSize="11" TextAlignment="Right"/>
+                        <TextBlock Grid.Column="3" Text="picture" Foreground="{StaticResource Dim}" FontSize="11" TextAlignment="Right"/>
+                      </Grid>
+                      <ListBox x:Name="CostList" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
+                               MouseLeftButtonUp="CostList_Click" PreviewKeyDown="CostList_KeyDown" AutomationProperties.Name="What each mod costs">
+                        <ListBox.ItemContainerStyle>
+                          <Style TargetType="ListBoxItem">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                            <Setter Property="ToolTip" Value="{Binding Tip}"/>
+                          </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                          <DataTemplate>
+                            <Grid>
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition/><ColumnDefinition Width="52"/><ColumnDefinition Width="52"/><ColumnDefinition Width="52"/>
+                              </Grid.ColumnDefinitions>
+                              <Button Click="CostParts_Click" Content="{Binding Arrow}" Visibility="{Binding HasParts}" Focusable="False" Width="16" HorizontalAlignment="Left"
+                                      Padding="0" BorderThickness="0" Background="Transparent" AutomationProperties.Name="{Binding Opens}"/>
+                              <TextBlock Text="{Binding Name}" Margin="18,0,0,0" FontWeight="{Binding Weight}" Foreground="{Binding Color}" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Tick}" Foreground="{Binding Color}" TextAlignment="Right"/>
+                              <TextBlock Grid.Column="2" Text="{Binding Worst}" Foreground="{StaticResource Dim}" TextAlignment="Right"/>
+                              <TextBlock Grid.Column="3" Text="{Binding Picture}" Foreground="{Binding Color}" TextAlignment="Right"/>
+                            </Grid>
+                          </DataTemplate>
+                        </ListBox.ItemTemplate>
+                      </ListBox>
                     </DockPanel>
                   </TabItem>
                   <TabItem x:Name="WorldTab" Header="World" AutomationProperties.AutomationId="WorldTab">
@@ -485,6 +547,8 @@
                                 AutomationProperties.Name="Undo asset" Padding="8,3"/>
                         <Button x:Name="RedoAssetButton" Content="Redo" Click="RedoInspector_Click" IsEnabled="False"
                                 AutomationProperties.Name="Redo asset" Padding="8,3"/>
+                        <Button x:Name="RenameAssetButton" Content="Rename…" Click="RenameInspector_Click" IsEnabled="False"
+                                AutomationProperties.Name="Uses and rename of this asset" ToolTip="What names this asset, and a new name for it everywhere at once" Padding="8,3"/>
                         <Button x:Name="PreviewAssetButton" Content="Preview" Click="PreviewInspector_Click" IsEnabled="False"
                                 AutomationProperties.Name="Preview asset in game" ToolTip="Place block, give item, or spawn creature live in the running game" Padding="8,3"/>
                         <Button x:Name="InspectorCodeButton" Content="VS Code" Click="InspectorOpenCode_Click" IsEnabled="False"

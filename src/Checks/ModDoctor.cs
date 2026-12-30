@@ -14,8 +14,9 @@ namespace VsLive.Checks
     /// <summary>One problem the doctor found in a mod, with what to do about it and the lesson that taught it.</summary>
     public sealed record Finding(string Rule, Severity Severity, string File, string Message, string Fix, int Lesson)
     {
-        public override string ToString() =>
-            $"{(Severity == Severity.Error ? "error" : "warning")} {Rule} {File}: {Message} Fix: {Fix} (lesson {Lesson})";
+        /// <summary>What is wrong and what to do, with the lesson if there is one.</summary>
+        public string Advice => $"{Message} Fix: {Fix}{(Lesson == 0 ? "" : $" (lesson {Lesson})")}";
+        public override string ToString() => $"{(Severity == Severity.Error ? "error" : "warning")} {Rule} {File}: {Advice}";
     }
 
     /// <summary>
@@ -47,6 +48,21 @@ namespace VsLive.Checks
                     "Fix modinfo.json so modid, name, SemVer version, type, side, iconPath, and dependencies are valid.", ModManifestIssue);
                 return found;
             }
+            var code = CodeFiles(modDir).ToList();
+            var kind = TypeOf(modDir);
+            if (kind == null)
+                Add("VSL014", Severity.Error, info, "it does not say what kind of mod this is, and the game loads none without that.",
+                    "Set \"type\": \"code\" for a mod with C#, or \"type\": \"content\" for one without.", 0);
+            else if (kind == "theme")
+                Add("VSL014", Severity.Error, info, "it is a theme (type: theme), and the editor does not play those.",
+                    "Set \"type\": \"content\" for a mod with blocks, items or recipes. Try a theme in the game itself.", 0);
+            else if (kind == "content" && code.Count > 0)
+                Add("VSL014", Severity.Error, code[0], $"modinfo.json says that the mod has no code (type: content), and this is C#{(code.Count == 2 ? ", as is another file" : code.Count > 2 ? $", as are {code.Count - 1} more files" : "")}. The game leaves it out.",
+                    "Set \"type\": \"code\" in modinfo.json, or delete the C# files. Then Stop and Play.", 0);
+            // A mod may bring its assembly along ready made.
+            else if (kind == "code" && code.Count == 0 && Directory.GetFiles(modDir, "*.dll").Length == 0)
+                Add("VSL014", Severity.Error, info, "it says that the mod has code (type: code), and there is no .cs file. The game does not load such a mod.",
+                    "Set \"type\": \"content\" in modinfo.json, or add a mod system. Then Stop and Play.", 0);
             CheckCooking(modDir, found);
             CheckWorldConfig(modDir, found);
             CheckWorldgen(modDir, found);
@@ -246,6 +262,22 @@ namespace VsLive.Checks
         }
 
         // ------------------------------------------------------------ helpers
+
+        /// <summary>A mod of blocks, items, recipes and names alone, which the game plays without an assembly. Null when modinfo.json does not tell.</summary>
+        public static bool? HasNoCode(string modDir) => TypeOf(modDir) is { } type ? type == "content" : null;
+
+        /// <summary>What modinfo.json says the mod is: code, content or theme. Null when it does not say, or cannot be read.</summary>
+        static string TypeOf(string modDir)
+        {
+            try { return ((string)Field((JObject)Parse(Path.Combine(modDir, "modinfo.json")), "type"))?.Trim().ToLowerInvariant(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidCastException or ArgumentException) { return null; }
+        }
+
+        static readonly string[] NotOfTheMod = { "bin", "obj", ".git", ".vs", ".vscode", ".idea" };
+
+        static IEnumerable<string> CodeFiles(string modDir) => Directory.GetFiles(modDir, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !Path.GetRelativePath(modDir, f).Split('/', '\\').Any(part => NotOfTheMod.Contains(part, StringComparer.OrdinalIgnoreCase)))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Block classes registered in the mod's code whose type empties its chunk mesh.</summary>
         static HashSet<string> MeshBlockClasses(string modDir)

@@ -225,16 +225,14 @@ namespace VsLive.Editor
                 psi.ArgumentList.Add(joinPassword);
             }
 
-            var seenModPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // The game takes this option once, with every folder behind it. Given twice, it ends the game before it has begun.
+            var modPaths = new List<string>();
+            void AddModPath(string dir) { if (!modPaths.Contains(dir, StringComparer.OrdinalIgnoreCase)) modPaths.Add(dir); }
             if (includeOpenMod && Directory.Exists(paths.ModDir))
             {
                 var modRoot = Path.Combine(paths.RunDir, "modroots", paths.ModName.ToLowerInvariant());
                 Directory.CreateDirectory(modRoot);
-                if (seenModPaths.Add(Path.GetFullPath(modRoot)))
-                {
-                    psi.ArgumentList.Add("--addModPath");
-                    psi.ArgumentList.Add(modRoot);
-                }
+                AddModPath(Path.GetFullPath(modRoot));
                 psi.Environment["VSLIVE_MOD_SRC"] = paths.ModDir;
                 psi.Environment["VSLIVE_MOD_OUT"] = Path.Combine(modRoot, paths.ModName.ToLowerInvariant());
                 psi.Environment["VSLIVE_MOD_ROOT"] = modRoot;
@@ -254,13 +252,11 @@ namespace VsLive.Editor
                 {
                     if (string.IsNullOrWhiteSpace(dir)) continue;
                     var full = Path.GetFullPath(dir);
-                    if (Directory.Exists(full) && seenModPaths.Add(full))
-                    {
-                        psi.ArgumentList.Add("--addModPath");
-                        psi.ArgumentList.Add(full);
-                    }
+                    if (Directory.Exists(full)) AddModPath(full);
                 }
             }
+            if (modPaths.Count > 0) psi.ArgumentList.Add("--addModPath");
+            foreach (var dir in modPaths) psi.ArgumentList.Add(dir);
 
             psi.Environment["VSLIVE_API_PORT"] = paths.ApiPort.ToString();
             if (!string.IsNullOrEmpty(gameSecret))

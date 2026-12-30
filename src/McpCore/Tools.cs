@@ -96,6 +96,7 @@ namespace VsLive.Mcp
                     else if (a["move_player_to_camera"] == null && a["movePlayerToCamera"] == null && hasCameraTarget) req["mode"] = "eject";
 
                     if ((Str(a, "camera_mode") ?? Str(a, "cameraMode")) is string cameraMode) req["cameraMode"] = cameraMode;
+                    if (Str(a, "handles") is string handles) req["handles"] = handles;
                     if (a["move_player_to_camera"] != null) req["movePlayerToCamera"] = a["move_player_to_camera"].DeepClone();
                     else if (a["movePlayerToCamera"] != null) req["movePlayerToCamera"] = a["movePlayerToCamera"].DeepClone();
 
@@ -136,6 +137,7 @@ namespace VsLive.Mcp
                     if (maxDistance != null) req["maxDistance"] = maxDistance.DeepClone();
                     return new JsonArray(Text(await EditorSend(HttpMethod.Post, "debug/overlay", req)));
                 },
+                ["vs_cost"] = a => EditorCall(HttpMethod.Post, "cost", a, editorLongHttp),
                 ["vs_stop"] = Stop,
                 ["vs_screenshot"] = Screenshot,
                 ["vs_player"] = _ => Get("player"),
@@ -150,6 +152,7 @@ namespace VsLive.Mcp
                 ["vs_get_block"] = a => Get($"block?x={Num(a, "x", 0)}&y={Num(a, "y", 0)}&z={Num(a, "z", 0)}" +
                     (a.ContainsKey("condition_world") ? "&condition_world=" + Uri.EscapeDataString(Str(a, "condition_world") ?? "") : "")),
                 ["vs_set_block"] = a => Post("block", a),
+                ["vs_move"] = a => Post("world/move", a),
                 ["vs_break_block"] = a => Post("block/break", a),
                 ["vs_interact"] = a => Post("interact", a),
                 ["vs_dialogs"] = a => Get(a["elements"] is JsonValue ev && ev.TryGetValue(out bool eb) && eb ? "dialogs?elements=1" : "dialogs"),
@@ -183,6 +186,8 @@ namespace VsLive.Mcp
                 ["vs_content_browse"] = async a => new JsonArray(Text(await EditorSend(HttpMethod.Get, BuildContentBrowseQuery(a), null))),
                 ["vs_copy_vanilla_asset"] = a => EditorCall(HttpMethod.Post, "content/copy_vanilla", a),
                 ["vs_duplicate_asset"] = a => EditorCall(HttpMethod.Post, "content/duplicate", a),
+                ["vs_asset_uses"] = async a => new JsonArray(Text(await EditorSend(HttpMethod.Get, $"asset/uses?path={Uri.EscapeDataString(Str(a, "path") ?? "")}", null))),
+                ["vs_rename_asset"] = a => EditorCall(HttpMethod.Post, "asset/rename", a),
                 ["vs_delete_asset"] = a => EditorCall(HttpMethod.Post, "content/delete", a),
                 ["vs_asset_variants"] = async a =>
                 {
@@ -706,7 +711,7 @@ namespace VsLive.Mcp
             }
 
             var until = DateTime.UtcNow.AddMinutes(4);
-            string last = null;
+            string last = null, waits = null;
             bool gameUnauthorized = false;
             while (DateTime.UtcNow < until)
             {
@@ -736,6 +741,10 @@ namespace VsLive.Mcp
                     if (state?["gameLogs"]?.GetValue<string>() is string startLogs && !string.IsNullOrWhiteSpace(startLogs))
                         cachedGameLogs = startLogs;
                     if (state?["entryError"] is JsonValue error) throw new ToolError(error.GetValue<string>());
+                    // Its time to load begins when it has its turn.
+                    var now = state?["waitsFor"]?.GetValue<string>();
+                    if (waits != null && now == null) until = DateTime.UtcNow.AddMinutes(4);
+                    waits = now;
                     if (gameUnauthorized && state?["gameInViewport"]?.GetValue<bool>() == true)
                     {
                         await Task.Delay(1000);
@@ -745,11 +754,20 @@ namespace VsLive.Mcp
                 catch (HttpRequestException) { }
                 await Task.Delay(1000);
             }
+            if (waits != null)
+                return new JsonArray(Text($"The game has not started yet: {waits}. It starts by itself when that is over. Call vs_start again to go on waiting for it, or vs_stop to call it off."));
             throw new ToolError("The game did not reach the world within 4 minutes. Last status: " + (last ?? "no answer") + "\nSee vs_logs source=client.");
         }
 
         async Task<JsonArray> Stop(JsonObject _)
         {
+            if (!await GameAnswers())   // one that waits for its turn to start can only be called off by the editor
+                try
+                {
+                    var state = JsonNode.Parse(await EditorSend(HttpMethod.Get, "state", null));
+                    if (state?["waitsFor"] is JsonValue) return new JsonArray(Text(await EditorSend(HttpMethod.Post, "stop", null)));
+                }
+                catch (HttpRequestException) { }
             await Send(HttpMethod.Post, "quit", null);
             var until = DateTime.UtcNow.AddSeconds(60);
             while (DateTime.UtcNow < until)
@@ -765,8 +783,10 @@ namespace VsLive.Mcp
         async Task<JsonArray> Screenshot(JsonObject a)
         {
             int max = Num(a, "max_width", 1280);
-            if ((Str(a, "target") ?? "game") == "editor") return new JsonArray(Image(await CaptureEditorAsync(max)));
-            using var res = await http.GetAsync($"screenshot?max_width={max}");
+            var target = Str(a, "target") ?? "game";
+            if (target == "editor") return new JsonArray(Image(await CaptureEditorAsync(max)));
+            if (target is not ("game" or "dialog")) throw new ToolError("target must be game, editor or dialog.");
+            using var res = target == "dialog" ? await editorHttp.GetAsync($"screenshot?dialog=1&max_width={max}") : await http.GetAsync($"screenshot?max_width={max}");
             if (!res.IsSuccessStatusCode) throw new ToolError(await res.Content.ReadAsStringAsync());
             return new JsonArray(Image(await res.Content.ReadAsByteArrayAsync()));
         }

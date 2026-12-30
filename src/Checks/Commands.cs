@@ -42,6 +42,8 @@ namespace VsLive.Checks
             public bool AnyOption { get; init; }
             /// <summary>Changes nothing, even as a POST.</summary>
             public bool Reads { get; init; }
+            /// <summary>It acts as the player, or sends something through the game's client: not before the player is in the world.</summary>
+            public bool Player { get; init; }
             /// <summary>Only the user may do this, in the editor's window.</summary>
             public bool UserOnly { get; init; }
             /// <summary>Answers without the API's secret.</summary>
@@ -182,7 +184,7 @@ namespace VsLive.Checks
                         var route = new Route
                         {
                             Api = api, Name = name, Does = (string)r["does"], Options = options, AnyOption = r["anyOption"] != null,
-                            Reads = Is(r["reads"]) || name.StartsWith("GET", StringComparison.Ordinal), UserOnly = Is(r["userOnly"]), NoSecret = Is(r["noSecret"]),
+                            Reads = Is(r["reads"]) || name.StartsWith("GET", StringComparison.Ordinal), Player = Is(r["player"]), UserOnly = Is(r["userOnly"]), NoSecret = Is(r["noSecret"]),
                         };
                         Routes.Add(route);
                         foreach (var at in Texts(r["also"]).Prepend(name)) RoutesByName.Add($"{api} {at}", route);

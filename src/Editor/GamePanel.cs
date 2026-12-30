@@ -27,6 +27,7 @@ namespace VsLive.Editor
         internal string entryError, confirmation;
         string lastEnd;   // why the last game is no longer there
         internal string viewportMode = "none";
+        string viewportHandles = "move";
         internal System.Text.Json.Nodes.JsonNode viewportCamera;
         bool debugOverlayEnabled;
         internal string activeJoinAddress;
@@ -53,16 +54,24 @@ namespace VsLive.Editor
 
         public async Task<object> Play(string world, string playStyle, string join, string password, string[] addModPaths, bool? loadOpenMod)
         {
+            if (Waiting && waitsFor is { } still) return StartsByItself(still);
             if (session != null || !main.PlayButton.IsEnabled) return new { started = false, reason = "the game is already running or starting" };
             if (!string.IsNullOrWhiteSpace(world)) main.WorldBox.Text = world;
             if (!string.IsNullOrWhiteSpace(playStyle)) main.paths.PlayStyle = EditorPaths.NormalizePlayStyle(playStyle);
-            await StartPlay(null, join, password, addModPaths, loadOpenMod);
+            // A game that waits for its turn starts by itself. Whoever asked for it need not hold the line until then.
+            var starting = StartPlay(null, join, password, addModPaths, loadOpenMod);
+            while (!starting.IsCompleted && (waitsFor == null || waitedSince.Elapsed < TimeSpan.FromSeconds(10))) await Task.WhenAny(starting, Task.Delay(250));
+            if (starting.IsCompleted) await starting;
+            else if (waitsFor is { } what) return StartsByItself(what);
             var problems = main.Problems.lastCheck?.Where(f => f.Severity == VsLive.Checks.Severity.Error).Select(f => f.ToString()).ToList();
             return new { started = session != null && !session.HasExited, mode = IsJoinSession ? "join" : "singleplayer", join = activeJoinAddress, world = main.WorldBox.Text, playStyle = main.paths.PlayStyle, reason = entryError ?? (session == null ? lastEnd : null), problems };
         }
 
+        object StartsByItself(string what) => new { started = true, waiting = what, world = main.WorldBox.Text, reason = $"It starts by itself: {what}." };
+
         public async Task<object> Stop()
         {
+            if (await CallOff()) return new { stopped = true, reason = "the game was waiting for its turn to start" };
             if (session == null) return new { stopped = false, reason = "the game is not running" };
             var reason = await StopGameAsync();
             return new { stopped = reason == null, reason };
@@ -90,6 +99,57 @@ namespace VsLive.Editor
             main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), "World entry blocked", "Bad", message);
             main.SetStatus("World entry blocked", "Bad");
             main.PlayButton.IsEnabled = true;
+        }
+
+        /// <summary>What a game that is about to start waits for, or null.</summary>
+        internal volatile string waitsFor;
+        readonly System.Diagnostics.Stopwatch waitedSince = new();
+        System.Threading.CancellationTokenSource calledOff;
+        VsLive.Checks.LoadingTurn turn;
+
+        /// <summary>A game was asked for and has not started: it waits for its turn.</summary>
+        internal bool Waiting => calledOff != null;
+
+        /// <summary>Calls such a game off, and returns when Play can be pressed again. False when none was waiting.</summary>
+        internal async Task<bool> CallOff()
+        {
+            if (calledOff is not { } waiting) return false;
+            waiting.Cancel();
+            while (!main.PlayButton.IsEnabled) await Task.Delay(50);
+            return true;
+        }
+
+        /// <summary>False when it was called off while it waited.</summary>
+        async Task<bool> WaitForTurn()
+        {
+            EndTurn();
+            using var off = calledOff = new System.Threading.CancellationTokenSource();
+            waitedSince.Restart();
+            try
+            {
+                turn = await VsLive.Checks.LoadingTurn.Take(main.paths.Headless, what =>
+                {
+                    waitsFor = what;
+                    main.Dispatcher.InvokeAsync(() =>
+                    {
+                        if (waitsFor == null) return;
+                        main.SetStatus("Waiting to start: " + what, "Dim");
+                        main.PlaceholderText.Text = "Waiting to start: " + what + ".";
+                    });
+                }, off.Token);
+                if (waitsFor != null)
+                    main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), $"Waited {waitedSince.Elapsed.TotalSeconds:0} s before the game started", "Dim", $"Because {waitsFor}. Games on one computer load one after another.");
+                if (off.IsCancellationRequested) EndTurn();   // in the moment between the turn and here
+                return turn != null;
+            }
+            finally { waitsFor = null; calledOff = null; }
+        }
+
+        /// <summary>The world is there, or the game is gone: the next game may load.</summary>
+        void EndTurn()
+        {
+            turn?.Dispose();
+            turn = null;
         }
 
         async Task StartPlay(
@@ -126,7 +186,7 @@ namespace VsLive.Editor
                 catch (Exception ex) { main.Problems.ApplyDoctorFindings(null); RefuseEntry($"Cannot check {main.paths.ModDir}. {ex.Message}"); return; }
                 main.Problems.ApplyDoctorFindings(main.Problems.lastCheck);
                 foreach (var f in main.Problems.lastCheck)
-                    main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), $"Check {f.Rule}: {f.File}", f.Severity == VsLive.Checks.Severity.Error ? "Bad" : "Dim", f.Message + " Fix: " + f.Fix + $" (lesson {f.Lesson})");
+                    main.AddEntry(DateTime.Now.ToString("HH:mm:ss"), $"Check {f.Rule}: {f.File}", f.Severity == VsLive.Checks.Severity.Error ? "Bad" : "Dim", f.Advice);
                 int errors = main.Problems.lastCheck.Count(f => f.Severity == VsLive.Checks.Severity.Error);
                 if (errors > 0)
                 {
@@ -140,6 +200,13 @@ namespace VsLive.Editor
                 main.Problems.ApplyDoctorFindings(main.Problems.lastCheck);
             }
 
+            if (!await WaitForTurn())
+            {
+                main.PlayButton.IsEnabled = true;
+                main.PlaceholderText.Text = "Press Play to start Vintage Story inside the editor.";
+                main.SetStatus("Not started", "Dim");
+                return;
+            }
             try
             {
                 main.startedAt = DateTime.Now;
@@ -176,6 +243,7 @@ namespace VsLive.Editor
             }
             catch (Exception ex)
             {
+                EndTurn();
                 GameClient.activeGameSecret = null;
                 activeJoinAddress = null;
                 RefuseEntry("Could not start: " + ex.Message);
@@ -199,10 +267,18 @@ namespace VsLive.Editor
             }
 
             var starting = session;
-            var window = await starting.WaitForWindowAsync(TimeSpan.FromSeconds(90));
+            // Its first start, or a full computer, can take minutes. As long as it lives its window may still come, and has to be shown.
+            var usual = main.PlaceholderText.Text;
+            var window = await starting.WaitForWindowAsync(TimeSpan.FromSeconds(45));
+            while (window == IntPtr.Zero && session == starting && !starting.HasExited)
+            {
+                main.PlaceholderText.Text = "The game has not opened its window yet. A full computer, or a virus scanner that sees the game for the first time, " +
+                    "can take minutes. It appears here by itself. Stop ends it.";
+                window = await starting.WaitForWindowAsync(TimeSpan.FromSeconds(5));
+            }
             if (session != starting) return;
             if (starting.HasExited) { OnGameEnded(); return; }
-            if (window == IntPtr.Zero) { main.PlaceholderText.Text = "The game did not open a window."; return; }
+            main.PlaceholderText.Text = usual;
             // The game must not be resized while it loads its shaders, so it loads out of sight
             // and moves into the viewport once the world is in (see OnGameLogLine).
             Native.Park(window);
@@ -250,6 +326,10 @@ namespace VsLive.Editor
             });
         }
 
+        /// <summary>Another click on the chosen one takes the arrows away.</summary>
+        internal async void ChooseHandles(string which) =>
+            await SetViewportSafeAsync(new System.Text.Json.Nodes.JsonObject { ["handles"] = viewportHandles == which ? "off" : which });
+
         internal async void Gizmos_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -267,6 +347,12 @@ namespace VsLive.Editor
             bool ejected = running && string.Equals(viewportMode, "eject", StringComparison.OrdinalIgnoreCase);
             main.EjectText.Text = ejected ? "Possess (F8)" : "Eject (F8)";
             main.PossessHereButton.Visibility = ejected ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var (button, which) in new[] { (main.MoveHandlesButton, "move"), (main.TurnHandlesButton, "turn"), (main.BoxHandlesButton, "box") })
+            {
+                button.Visibility = main.PossessHereButton.Visibility;
+                if (viewportHandles == which) button.Background = new SolidColorBrush(Color.FromRgb(0x2F, 0x6B, 0x3A));
+                else button.ClearValue(Control.BackgroundProperty);
+            }
             if (main.GizmosButton != null && main.GizmosText != null)
             {
                 main.GizmosButton.IsEnabled = running;
@@ -286,6 +372,7 @@ namespace VsLive.Editor
                 viewportMode = m.ToLowerInvariant();
             if (node["camera"] != null)
                 viewportCamera = node["camera"].DeepClone();
+            if (node["handles"] is System.Text.Json.Nodes.JsonValue hv && hv.TryGetValue(out string handles)) viewportHandles = handles;
             UpdateViewportModeUi();
         }
 
@@ -408,6 +495,7 @@ namespace VsLive.Editor
                 var found = CrashLog.Latest(main.paths.GameLogs, main.startedAt);
                 if (found == null || IsSameCrash(lastCrash, found)) return;
                 lastCrash = found;
+                EndTurn();   // it can stand there with its last words until somebody closes it
                 var said = CrashLog.Describe(found);
                 main.AddEntry(found.At.ToString("HH:mm:ss"), "The game crashed", "Bad", said + "\n" + string.Join("\n", found.Frames));
                 main.SetStatus(said, "Bad");
@@ -425,12 +513,13 @@ namespace VsLive.Editor
             // A thread crash logs [Fatal] and holds the game on a modal dialog; it writes no client-crash.log
             //. Report it now, once its exception lines are in.
             if (line.Contains("[Fatal]")) ScheduleFatalCrashCheck();
+            bool there = line.Contains("Received level finalize");
+            if (there) EndTurn();
             if (waitingToEmbed == IntPtr.Zero) return;
             // "11.12.2026 19:10:16 [Notification] Received level finalize" -> show the message as progress.
             int tag = line.IndexOf("] ", StringComparison.Ordinal);
             if (tag > 0 && line.Length < 160) main.PlaceholderText.Text = "Loading the world…\n" + line[(tag + 2)..];
-            if (line.Contains("Received level finalize"))
-                main.Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); EmbedGame(); await main.Code.RefreshAttachSettingsAsync(); });
+            if (there) main.Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); EmbedGame(); await main.Code.RefreshAttachSettingsAsync(); });
         }
 
         internal async void Stop_Click(object sender, RoutedEventArgs e) => await StopGameAsync();
@@ -462,6 +551,7 @@ namespace VsLive.Editor
         internal void OnGameEnded()
         {
             if (session == null) return;
+            EndTurn();
             var endedSession = session;
             var result = session.EntryResult;
             lastEnd = $"The game closed by itself (exit code {session.ExitCode}). Its last words are in {main.paths.LiveLog}.";
@@ -631,6 +721,15 @@ namespace VsLive.Editor
                 var arrow = msg.IndexOf(" -> ", StringComparison.Ordinal);
                 if (arrow > 0) SyncViewportModeFromLog(msg[(arrow + 4)..]);
             }
+            else if (msg.StartsWith("handles: ", StringComparison.Ordinal))
+            {
+                viewportHandles = msg["handles: ".Length..].Trim();
+                UpdateViewportModeUi();
+            }
+            else if (msg.StartsWith("BOX ", StringComparison.Ordinal))
+            {
+                main.Inspector.ShapeBlock(msg["BOX ".Length..]);
+            }
             else if (msg.StartsWith("SELECTED ", StringComparison.Ordinal))
             {
                 main.Outline.OnViewportSelected(msg["SELECTED ".Length..]);
@@ -642,6 +741,7 @@ namespace VsLive.Editor
             }
             else if (msg.StartsWith("client disconnected: ", StringComparison.Ordinal))
             {
+                EndTurn();
                 var why = msg["client disconnected: ".Length..];
                 main.AddEntry(time, "Disconnected from server", "Bad", why);
                 main.SetStatus("Disconnected", "Bad");

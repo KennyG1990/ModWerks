@@ -59,8 +59,9 @@ namespace VsLive
             // A world loads every mod it records.
             ModHost.Install(harmony);
 
-            if (EngineAccess.Has("Joining a mod to an open world")) HeldTimers.Install(harmony);
+            if (EngineAccess.Has("Joining a mod to an open world")) HeldMod.Install(harmony);
 
+            if (EngineAccess.Has("Renames in the open world")) LiveContent.InstallRenames(harmony);
             ViewportControl.Install(harmony);
 
             bool gameView = EngineAccess.Has("Game view in the editor");
@@ -159,7 +160,7 @@ namespace VsLive
         {
             LastDisconnectReason = null;
             ViewportControl.NewWorld();
-            GameAccess.ClientWorld = __instance;
+            GameAccess.Entered(__instance);
             LiveContent.InstallJsonPatchHooks(coreHarmony);
         }
 

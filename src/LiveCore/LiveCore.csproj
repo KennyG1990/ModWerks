@@ -21,6 +21,7 @@
     <Compile Include="..\Checks\TestWorld.cs" Link="Checks\TestWorld.cs" />
     <Compile Include="..\Checks\WorldCheckpoint.cs" Link="Checks\WorldCheckpoint.cs" />
     <Compile Include="..\Checks\MovedMods.cs" Link="Checks\MovedMods.cs" />
+    <Compile Include="..\Checks\RenameJournal.cs" Link="Checks\RenameJournal.cs" />
     <Compile Include="..\Checks\CrashLog.cs" Link="Checks\CrashLog.cs" />
     <Compile Include="..\Checks\LoopbackAddress.cs" Link="Checks\LoopbackAddress.cs" />
     <Compile Include="..\Checks\FileHolders.cs" Link="Checks\FileHolders.cs" />
