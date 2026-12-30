@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Stripped Vintage Story engine host for vs-live.
+       Loads VintagestoryLib, VintagestoryAPI, Lib/*, and assets/* read-only from the
+       installed game folder while running with an editor-private DataPath and zero
+       single-instance mutex / URI pipe / Vintagestory.exe shell collisions. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>VsLive.Engine</RootNamespace>
+    <AssemblyName>VsLive.Engine</AssemblyName>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(APPDATA)\Vintagestory</VintageStoryDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\bin\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Reflection.Metadata.MetadataUpdater.IsSupported" Value="true" />
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredPGO" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Checks\LoopbackAddress.cs" Link="Checks\LoopbackAddress.cs" />
+    <Compile Include="..\Checks\FileHolders.cs" Link="Checks\FileHolders.cs" />
+    <Compile Include="..\Checks\EngineMembers.cs" Link="Checks\EngineMembers.cs" />
+    <Compile Include="..\Checks\EngineAccess.cs" Link="Checks\EngineAccess.cs" />
+    <EmbeddedResource Include="..\Checks\EngineMembers.json" LogicalName="EngineMembers.json" />
+    <Using Include="VsLive.Checks.EngineAccess" Alias="EngineAccess" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI"><HintPath>$(VintageStoryDir)\VintagestoryAPI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VintagestoryLib"><HintPath>$(VintageStoryDir)\VintagestoryLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(VintageStoryDir)\Lib\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CommandLine"><HintPath>$(VintageStoryDir)\Lib\CommandLine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VintageStoryDir)\Lib\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Graphics"><HintPath>$(VintageStoryDir)\Lib\OpenTK.Graphics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Mathematics"><HintPath>$(VintageStoryDir)\Lib\OpenTK.Mathematics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Windowing.Common"><HintPath>$(VintageStoryDir)\Lib\OpenTK.Windowing.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Windowing.Desktop"><HintPath>$(VintageStoryDir)\Lib\OpenTK.Windowing.Desktop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Windowing.GraphicsLibraryFramework"><HintPath>$(VintageStoryDir)\Lib\OpenTK.Windowing.GraphicsLibraryFramework.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="xplatforminterface"><HintPath>$(VintageStoryDir)\Lib\xplatforminterface.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SkiaSharp"><HintPath>$(VintageStoryDir)\Lib\SkiaSharp.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

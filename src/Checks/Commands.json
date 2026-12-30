@@ -1,0 +1,1751 @@
+{
+  "about": "Every command of ModWerks: the MCP tools that agents call, the API of the game and the API of the editor.",
+  "tools": {
+    "vs_status": {
+      "does": "Is the game running, loading or in a world; is it paused; which mod is live and what happened to the last code edit. If the game crashed, the crash, its known cause and the fix.",
+      "permission": "watch",
+      "uses": ["editor GET /state", "game GET /status"],
+      "options": {}
+    },
+    "vs_check": {
+      "does": "Run the Mod Doctor on a mod folder: every mistake that somebody made once is a rule here (mesh blocks that crash the chunk renderer, OBJ files the game cannot read, item meshes no block loads, and more). Errors stop Play. Each finding names its fix.",
+      "permission": "watch",
+      "uses": ["editor GET /state"],
+      "options": {
+        "mod": {"type": "string", "help": "Mod folder (default: the editor's current mod, else samples/LiveSpike)", "here": true}
+      }
+    },
+    "vs_start": {
+      "does": "Open ModWerks with the game inside it and wait until the player is in the world (up to 4 minutes). Supports either launching a singleplayer world or joining an existing loopback dedicated server with join. Does nothing if the game is already running.",
+      "permission": "control",
+      "uses": ["editor GET /state", "editor POST /play", "game GET /status"],
+      "options": {
+        "world": {"type": "string", "help": "World to open or create in singleplayer (default: the mod's own world, vs-live-<mod>)"},
+        "mod": {"type": "string", "help": "Mod source folder to run live (default samples/LiveSpike)", "here": true},
+        "play_style": {"type": "string", "help": "Optional Vintage Story playstyle for a new world: preset-surviveandbuild (alias: standard), preset-exploration, preset-wildernesssurvival, preset-homosapiens, or creativebuilding", "also": ["playStyle"]},
+        "join": {"type": "string", "help": "Loopback dedicated server address to join (e.g. 127.0.0.1:42420, localhost:42420, or [::1]:42420) instead of starting a local server"},
+        "password": {"type": "string", "help": "Optional dedicated server password when joining"},
+        "add_mod_paths": {"type": "array", "help": "Optional extra mod directories for the joined client", "also": ["addModPaths"]}
+      }
+    },
+    "vs_open": {
+      "does": "Open a mod in the running editor: the folder that holds its modinfo.json. The Mod Doctor checks it first. In a world, the mod joins that world: its code, systems and content load on both sides, the mods already there stay open and live, and the world records it so it loads with the world from then on. Nothing is relaunched and the world is not left. With no world open, the game enters the mod's own world. Opening a mod already in the world does nothing.",
+      "permission": "control",
+      "uses": ["editor POST /open"],
+      "options": {
+        "mod": {"type": "string", "help": "Mod folder, absolute or relative to the editor's folder", "required": true}
+      }
+    },
+    "vs_editor": {
+      "does": "What ModWerks shows: whether the game runs and sits in its viewport, the status line, world, mod folder and the Live edits panel.",
+      "permission": "watch",
+      "uses": ["editor GET /state"],
+      "options": {}
+    },
+    "vs_inspect_entity": {
+      "does": "Show the editor Outliner and follow a loaded entity by ID. Omit id to list entries. Does not move the player.",
+      "permission": "play",
+      "watch": {"without": ["id"]},
+      "uses": ["editor POST /inspect"],
+      "options": {
+        "id": {"type": "integer", "help": "An entity ID from vs_entities or vs_spawn_entity"}
+      }
+    },
+    "vs_layout": {
+      "does": "Float, dock or tab an editor panel, save the current layout or reset it. The game viewport stays fixed.",
+      "permission": "control",
+      "uses": ["editor POST /layout"],
+      "options": {
+        "action": {"type": "string", "help": "float, dock, tab, save or reset", "required": true},
+        "panel": {"type": "string", "help": "files, output or edits"},
+        "target": {"type": "string", "help": "Tab destination panel"}
+      }
+    },
+    "vs_viewport": {
+      "does": "Inspect or control the editor viewport mode (play, free, eject) and player camera perspective (firstperson, thirdperson, overhead), move or fly the detached editor camera without moving the player, or teleport the player to the camera. The answer also says where the game drew the player's body and what it rides.",
+      "permission": "play",
+      "watch": {"action": "get", "without": ["mode", "camera_mode", "camera", "fly", "x", "y", "z", "yaw", "pitch", "move_player_to_camera"]},
+      "uses": ["editor GET /viewport", "editor POST /viewport"],
+      "options": {
+        "action": {"type": "string", "help": "get (default when no mutating options passed) or set", "here": true},
+        "mode": {"type": "string", "help": "Target viewport mode: play, free, or eject"},
+        "camera_mode": {"type": "string", "help": "Target player camera mode: firstperson, thirdperson, or overhead", "also": ["cameraMode"]},
+        "x": {"type": "number", "help": "Optional detached camera X coordinate (implies eject)", "here": true},
+        "y": {"type": "number", "help": "Optional detached camera Y coordinate", "here": true},
+        "z": {"type": "number", "help": "Optional detached camera Z coordinate", "here": true},
+        "yaw": {"type": "number", "help": "Optional detached camera yaw in degrees", "here": true},
+        "pitch": {"type": "number", "help": "Optional detached camera pitch in degrees (up is positive)", "here": true},
+        "fly": {"type": "object", "help": "Optional relative fly step {forward, right, up, dyaw, dpitch} when ejected"},
+        "move_player_to_camera": {"type": "boolean", "help": "Teleport the player to the ejected camera position & look and return to free mode", "also": ["movePlayerToCamera"]},
+        "camera": {"type": "object", "help": "The detached camera as one object {x, y, z, yaw, pitch}, in place of the separate options"}
+      }
+    },
+    "vs_popout": {
+      "does": "Pop the running game out of the editor viewport into its own standalone window (out=true) or dock it back into the editor viewport (out=false).",
+      "permission": "control",
+      "uses": ["editor POST /popout"],
+      "options": {
+        "out": {"type": "boolean", "help": "true to pop out into a separate window (default), false to dock back"}
+      }
+    },
+    "vs_debug_overlay": {
+      "does": "Inspect or toggle live 3D physics bounds, velocity vectors, and mod debug wireframe gizmos in the game viewport (zero overhead when disabled).",
+      "permission": "play",
+      "watch": {"without": ["enabled", "show_entities", "show_mod_lines", "max_distance"]},
+      "uses": ["editor GET /debug/overlay", "editor POST /debug/overlay"],
+      "options": {
+        "enabled": {"type": "boolean", "help": "Enable or disable the 3D wireframe overlay"},
+        "show_entities": {"type": "boolean", "help": "Draw loaded entity bounding boxes and velocity rays (default true)", "also": ["showEntities"]},
+        "show_mod_lines": {"type": "boolean", "help": "Draw mod-published debug wireframe lines (default true)", "also": ["showModLines"]},
+        "max_distance": {"type": "number", "help": "Render range in blocks (1-256, default 48)", "also": ["maxDistance"]}
+      }
+    },
+    "vs_stop": {
+      "does": "Close the game. It saves the world first. The editor stays open.",
+      "permission": "control",
+      "uses": ["game POST /quit"],
+      "options": {}
+    },
+    "vs_screenshot": {
+      "does": "A picture of what the game shows right now (target game), or of the whole editor window with its panels (target editor).",
+      "permission": "watch",
+      "uses": ["game GET /screenshot", "editor GET /screenshot"],
+      "options": {
+        "target": {"type": "string", "help": "game (default) or editor", "here": true},
+        "max_width": {"type": "integer", "help": "Scale down to at most this width (default 1280)"}
+      }
+    },
+    "vs_player": {
+      "does": "The player: position (absolute and as shown in game), facing (yaw, pitch in degrees, pitch up is positive), the block and entity they look at, held item, game mode, health.",
+      "permission": "watch",
+      "uses": ["game GET /player"],
+      "options": {}
+    },
+    "vs_command": {
+      "does": "Run a chat command as the player and return the chat replies: /server commands (e.g. /time set day, /gamemode creative, /tp) or .client commands (e.g. .reload textures).",
+      "permission": "play",
+      "uses": ["game POST /command"],
+      "options": {
+        "text": {"type": "string", "help": "The command, with its / or . prefix", "required": true},
+        "wait_ms": {"type": "integer", "help": "How long to collect replies (default 1000). While there is none, up to 4 seconds more"}
+      }
+    },
+    "vs_chat": {
+      "does": "The latest chat lines the player has received.",
+      "permission": "watch",
+      "uses": ["game GET /chat"],
+      "options": {
+        "count": {"type": "integer", "help": "How many lines (default 30)"}
+      }
+    },
+    "vs_look": {
+      "does": "Turn the camera: either to yaw/pitch in degrees, or to face the block at x, y, z.",
+      "permission": "play",
+      "uses": ["game POST /look"],
+      "options": {
+        "yaw": {"type": "number", "help": "Degrees"},
+        "pitch": {"type": "number", "help": "Degrees, up is positive"},
+        "x": {"type": "number", "help": "Block x"},
+        "y": {"type": "number", "help": "Block y"},
+        "z": {"type": "number", "help": "Block z"}
+      }
+    },
+    "vs_teleport": {
+      "does": "Move the player to absolute coordinates x, y, z.",
+      "permission": "play",
+      "uses": ["game POST /teleport"],
+      "options": {
+        "x": {"type": "number", "required": true},
+        "y": {"type": "number", "required": true},
+        "z": {"type": "number", "required": true}
+      }
+    },
+    "vs_type": {
+      "does": "A block, item, or creature type as the server and the client see it (id, name, class and which mod build it is, light, hardness, stack size, block entity class, hitbox, health, drops, textures, shape, sounds, spawn conditions), and whether held player stacks point at it.",
+      "permission": "watch",
+      "uses": ["game GET /type"],
+      "options": {
+        "code": {"type": "string", "help": "e.g. livespike:glowcrystal", "required": true},
+        "kind": {"type": "string", "help": "entity: the creature, also when an item has the same code, as a boat's does"}
+      }
+    },
+    "vs_entities": {
+      "does": "Loaded non-player entities on server and client, closest to the player first, including id, code, distance, class, mod build, behaviors, position, the animations it plays, mod attributes, serverTotal/clientTotal and truncation flags. Filter with exact code or '*' wildcard. In isolated test worlds villagerInventory reports native villager slot codes and counts when present.",
+      "permission": "watch",
+      "uses": ["game GET /entities"],
+      "options": {
+        "code": {"type": "string", "help": "Exact entity code or '*' wildcard pattern (e.g. game:fox-* or *critter*). Omit for all."},
+        "limit": {"type": "integer", "help": "Maximum entities per side to return, closest to the player first (default 50, max 500)."},
+        "condition_world": {"type": "string", "help": "Exact isolated test world. With exact code and condition_id, return identity and native inventory or droppedStack (code and count) for a loose item. Server inventory adds stored tool wear or bucket litres. Null means unavailable."},
+        "condition_id": {"type": "integer", "help": "Positive entity ID from vs_entities. Requires exact code and condition_world."}
+      }
+    },
+    "vs_remove_from_world": {
+      "does": "Remove every stack, dropped item and placed copy of the given block or item codes from the loaded world, or (missing: true) of every type the world has but no open mod provides: the black icons and \"?\" blocks. dry_run lists what would go.",
+      "permission": "edit",
+      "watch": {"if": "dry_run"},
+      "uses": ["game POST /world/remove"],
+      "options": {
+        "codes": {"type": "array", "help": "Codes such as livespike:glowcrystal"},
+        "missing": {"type": "boolean", "help": "All types no open mod provides"},
+        "dry_run": {"type": "boolean", "help": "Only list them"}
+      }
+    },
+    "vs_spawn_entity": {
+      "does": "Spawn one creature in a loaded chunk of the test world. Returns its server ID. Check vs_entities for client arrival.",
+      "permission": "edit",
+      "uses": ["game POST /entity/spawn"],
+      "options": {
+        "code": {"type": "string", "help": "Registered entity code", "required": true},
+        "x": {"type": "number", "help": "Absolute x", "required": true},
+        "y": {"type": "number", "help": "Absolute y", "required": true},
+        "z": {"type": "number", "help": "Absolute z", "required": true}
+      }
+    },
+    "vs_get_block": {
+      "does": "Block, block entity and up to 64 workstation slots on each side at absolute coordinates. The server inventory is authoritative.",
+      "permission": "watch",
+      "uses": ["game GET /block"],
+      "options": {
+        "x": {"type": "integer", "required": true},
+        "y": {"type": "integer", "required": true},
+        "z": {"type": "integer", "required": true},
+        "condition_world": {"type": "string", "help": "Exact disposable world name. Native chests only. Adds stored tool wear, copper ingot heat, cooked meal recipe/servings/contents, and wood bucket liquid contents on server slots. Null means unknown. Omits raw block entity data."}
+      }
+    },
+    "vs_set_block": {
+      "does": "Place a block by code (e.g. livespike:liveblock, game:rock-granite, air) at absolute coordinates.",
+      "permission": "edit",
+      "uses": ["game POST /block"],
+      "options": {
+        "x": {"type": "integer", "required": true},
+        "y": {"type": "integer", "required": true},
+        "z": {"type": "integer", "required": true},
+        "code": {"type": "string", "help": "Block code", "required": true}
+      }
+    },
+    "vs_break_block": {
+      "does": "Break an expected block natively once on an isolated survival client without input capture, checking reach, authority, mining tier, tool match, and headroom before breaking and returning drops, tool wear, neighbors, and dual-side inventories.",
+      "permission": "edit",
+      "uses": ["game POST /block/break"],
+      "options": {
+        "world": {"type": "string", "help": "Exact isolated test world name (vs-live-test-...)", "required": true},
+        "x": {"type": "integer", "help": "Target block X", "required": true},
+        "y": {"type": "integer", "help": "Target block Y", "required": true},
+        "z": {"type": "integer", "help": "Target block Z", "required": true},
+        "expected_code": {"type": "string", "help": "Expected non-air block code at (x, y, z)", "required": true},
+        "face": {"type": "string", "help": "Optional face: north, east, south, west, up (default), or down"},
+        "slot": {"type": "integer", "help": "Optional active hotbar slot index (0-9)"},
+        "expected_tool": {"type": "string", "help": "Optional held collectible code (use \"\" or \"empty\" for bare hand)"},
+        "allow_immediate_pickup": {"type": "boolean", "help": "Allow player inside auto-pickup range during break (default false)"}
+      }
+    },
+    "vs_interact": {
+      "does": "Right-click the block at absolute coordinates as the player (server side) and return the chat replies.",
+      "permission": "play",
+      "uses": ["game POST /interact"],
+      "options": {
+        "x": {"type": "integer", "required": true},
+        "y": {"type": "integer", "required": true},
+        "z": {"type": "integer", "required": true},
+        "wait_ms": {"type": "integer", "help": "How long to collect chat replies, in ms"}
+      }
+    },
+    "vs_dialogs": {
+      "does": "The game windows that are open now (dialogs and HUD parts), with optional interactive element bounds/centers when elements=true. An open dialog in singleplayer pauses the game.",
+      "permission": "watch",
+      "uses": ["game GET /dialogs"],
+      "options": {
+        "elements": {"type": "boolean", "help": "Include interactive element bounds and click centers cx/cy (default false)"}
+      }
+    },
+    "vs_click": {
+      "does": "Move/click/release/wheel inside the game client at pixel or normalized coordinates without touching the OS pointer or capturing the mouse.",
+      "permission": "play",
+      "uses": ["game POST /click"],
+      "options": {
+        "x": {"type": "integer", "help": "Pixel X coordinate inside the game viewport"},
+        "y": {"type": "integer", "help": "Pixel Y coordinate inside the game viewport"},
+        "nx": {"type": "number", "help": "Normalized X coordinate 0.0..1.0 (default 0.5)"},
+        "ny": {"type": "number", "help": "Normalized Y coordinate 0.0..1.0 (default 0.5)"},
+        "button": {"type": "string", "help": "left (default), right, or middle"},
+        "action": {"type": "string", "help": "click (default), move, down, up, or wheel"},
+        "delta": {"type": "number", "help": "Wheel delta when action=wheel"},
+        "ctrl": {"type": "boolean", "help": "Hold Ctrl modifier during dispatch"},
+        "alt": {"type": "boolean", "help": "Hold Alt modifier during dispatch"},
+        "shift": {"type": "boolean", "help": "Hold Shift modifier during dispatch"}
+      }
+    },
+    "vs_key": {
+      "does": "Send a keyboard key or text string directly into the running game client without touching the OS keyboard.",
+      "permission": "play",
+      "uses": ["game POST /key"],
+      "options": {
+        "key": {"type": "string", "help": "GlKeys name or alias such as Escape, Enter, Space, W, A, S, D, 1..9, or several at once: W+Space jumps forward, ShiftLeft+W sneaks, ControlLeft+W sprints"},
+        "key_code": {"type": "integer", "help": "Numeric GlKeys key code if not passing key", "also": ["keyCode"]},
+        "text": {"type": "string", "help": "Optional characters sent via KeyPress"},
+        "action": {"type": "string", "help": "press (default), down, or up"},
+        "hold_ms": {"type": "integer", "help": "Hold the key this long, up to 10000, and let go: W+Space for 900 climbs a block"},
+        "ctrl": {"type": "boolean", "help": "Hold Ctrl modifier during dispatch"},
+        "alt": {"type": "boolean", "help": "Hold Alt modifier during dispatch"},
+        "shift": {"type": "boolean", "help": "Hold Shift modifier during dispatch"}
+      }
+    },
+    "vs_close_dialogs": {
+      "does": "Close every open dialog (character, inventory, escape menu and so on), like pressing Escape. HUD parts stay.",
+      "permission": "play",
+      "uses": ["game POST /dialogs/close"],
+      "options": {}
+    },
+    "vs_hotkeys": {
+      "does": "List all registered client hotkeys with their codes, names, current key mappings, types, and whether a handler is bound.",
+      "permission": "watch",
+      "uses": ["game GET /hotkeys"],
+      "options": {}
+    },
+    "vs_hotkey": {
+      "does": "Trigger a registered client hotkey by code through the engine's real key-down and key-up dispatch without touching the Windows pointer or OS keyboard. Returns whether the hotkey was handled.",
+      "permission": "play",
+      "uses": ["game POST /hotkey"],
+      "options": {
+        "code": {"type": "string", "help": "Registered hotkey code from vs_hotkeys, e.g. vslcoverage-action", "required": true}
+      }
+    },
+    "vs_inventory": {
+      "does": "Read the player's hotbar, backpack, and character equipment slots on server (top-level fields) and client (`client` snapshot), including durability, tool tier, tool mode, and scalar attributes.",
+      "permission": "watch",
+      "uses": ["game GET /inventory"],
+      "options": {}
+    },
+    "vs_give": {
+      "does": "Give the player an item or block stack in a hotbar slot (or backpack if hotbar is full) and select it.",
+      "permission": "play",
+      "uses": ["game POST /give"],
+      "options": {
+        "code": {"type": "string", "help": "Block or item code, e.g. vslcoverage:pickaxe", "required": true},
+        "count": {"type": "integer", "help": "Stack count (default 1)"},
+        "slot": {"type": "integer", "help": "Target hotbar slot index"},
+        "select": {"type": "boolean", "help": "Whether to select the placed hotbar slot (default true)"}
+      }
+    },
+    "vs_use_item": {
+      "does": "Use the held item in the active (or specified) hotbar slot via interact (single or held with hold_ms/cancel), interact_start, interact_step, interact_cancel, interact_stop, attack, or toolmode.",
+      "permission": "play",
+      "uses": ["game POST /item/use"],
+      "options": {
+        "action": {"type": "string", "help": "Action to perform: interact (default), interact_start, interact_step, interact_cancel, interact_stop, attack, or toolmode"},
+        "slot": {"type": "integer", "help": "Optional hotbar slot (0-9) to select before acting"},
+        "mode": {"type": "integer", "help": "Tool mode index when action is toolmode"},
+        "secondsUsed": {"type": "number", "help": "Elapsed hold seconds for interact_step, interact_cancel, or interact_stop", "also": ["seconds_used"]},
+        "holdMs": {"type": "integer", "help": "Optional hold duration in milliseconds when action is interact (runs start -> step -> stop/cancel across both sides)", "also": ["hold_ms"]},
+        "cancel": {"type": "boolean", "help": "When true with holdMs or action=interact, cancels the held interaction cleanly instead of completing it"},
+        "reason": {"type": "string", "help": "Cancel reason for interact_cancel/cancel: released, dropped, changedslot (default), moved, death, destroyed, or openedgui"},
+        "entityId": {"type": "integer", "help": "Target entity id for attack or interact"},
+        "x": {"type": "number", "help": "Optional target block or anchor X coordinate"},
+        "y": {"type": "number", "help": "Optional target block or anchor Y coordinate"},
+        "z": {"type": "number", "help": "Optional target block or anchor Z coordinate"}
+      }
+    },
+    "vs_compile": {
+      "does": "Apply pending code and content. Omit mod to compile all live mods. Read code.result and code.generation for the shared assembly. Ignore code.server and code.client, which stay 'not run' even on success. Check content.server and content.client for asset updates. Exercise the changed behavior to verify execution.",
+      "permission": "edit",
+      "uses": ["game POST /compile", "game POST /compile/mode"],
+      "options": {
+        "mod": {"type": "string", "help": "An open mod name"},
+        "apply_on_save": {"type": "boolean", "help": "Set Apply on save before compiling", "also": ["applyOnSave"], "here": true}
+      }
+    },
+    "vs_check_compatibility": {
+      "does": "Start a separate disposable local server with the saved sources of all open trusted mods. Reports server startup and class conflicts only. Does not change the live game.",
+      "permission": "edit",
+      "uses": ["game POST /compatibility"],
+      "options": {
+        "timeoutSeconds": {"type": "integer", "help": "Maximum server boot time, 1 to 300 seconds"}
+      }
+    },
+    "vs_package": {
+      "does": "Export one open mod from saved files to a new local Vintage Story ZIP under run/packages without applying pending edits, switching focus, or restarting the engine. Returns the saved version, dependencies, archive path, size, and SHA-256, or the exact blocking file or requirement.",
+      "permission": "control",
+      "uses": ["game POST /package"],
+      "options": {
+        "mod": {"type": "string", "help": "Required open mod name to package, e.g. Coverage", "required": true}
+      }
+    },
+    "vs_live": {
+      "does": "Live edit status, including Apply on save, each mod's pending code and content, last compile and assembly lifetime.",
+      "permission": "watch",
+      "uses": ["game GET /live"],
+      "options": {}
+    },
+    "vs_create_mod": {
+      "does": "Create a new Vintage Story mod visually (modinfo.json, 128x128 icon, starter ModSystem, EN/FR lang files), run ModDoctor, and optionally open it into the running world without restarting.",
+      "permission": "edit",
+      "uses": ["editor POST /mod/create"],
+      "options": {
+        "folder": {"type": "string", "help": "New mod folder name", "required": true},
+        "mod_id": {"type": "string", "help": "Lowercase mod ID, e.g. quickcraft", "also": ["modId"], "required": true},
+        "name": {"type": "string", "help": "Human-readable display name"},
+        "version": {"type": "string", "help": "SemVer string (default 0.0.1)"},
+        "type": {"type": "string", "help": "Mod type (code)"},
+        "side": {"type": "string", "help": "Universal (default), Server, or Client"},
+        "description": {"type": "string", "help": "Short mod description"},
+        "parent_dir": {"type": "string", "help": "Folder for the new mod's folder (default: beside the open mod, or Documents\\Vintage Story mods when that is inside an editor's folder). A relative one is meant from there", "also": ["parentDir"]},
+        "open": {"type": "boolean", "help": "Open the created mod in the editor immediately (default true)"}
+      }
+    },
+    "vs_create_asset": {
+      "does": "Create a valid JSON, worldconfig.json, or C# code asset visually (block, item, recipe across all 7 families, creature, patch, handbook guide, worldgen [blockpatch/deposit/structure/terrain], worldconfig, player trait, characterclass, 3D shape, or code class template) with stock textures/shapes, localization entries, and IDE workspace sync.",
+      "permission": "edit",
+      "uses": ["editor POST /asset/create"],
+      "anyOption": "without spec, the options themselves are the spec",
+      "options": {
+        "kind": {"type": "string", "help": "block, item, recipe, creature, patch, handbook, worldgen, worldconfig, trait, characterclass, shape, or code", "required": true},
+        "spec": {"type": "object", "help": "Asset parameters (code, display_name, blockmaterial, resistance, lightHsv, satiety, foodcategory, family, outputCode, outputQuantity, file, op, path, value, side, title, text, type, attributes, traits, gear, description, subtype, blockCode, triesPerChunk, chance, targetKind, dataType, category, default, values, names, label, texture, from, to, textureWidth, textureHeight, template, class_name, namespace, folder, auto_register, overwrite)"},
+        "select_in_inspector": {"type": "boolean", "help": "Open the created asset in the editor Inspector tab (default true)"}
+      }
+    },
+    "vs_list_assets": {
+      "does": "List all JSON, PNG texture/icon, OGG sound, 3D shape, shader, and C# source assets in the active open mod with their relative path, classified kind, and short name.",
+      "permission": "watch",
+      "uses": ["editor GET /asset/list"],
+      "options": {}
+    },
+    "vs_inspect_asset": {
+      "does": "Inspect a JSON or media asset (PNG, OGG, 3D shape) in the active mod, selecting it in the editor Inspector tab and returning structured fields/media metadata, raw JSON, undo/redo counts, and ModDoctor findings.",
+      "permission": "watch",
+      "uses": ["editor GET /asset/read"],
+      "options": {
+        "path": {"type": "string", "help": "Relative asset path inside the active mod, e.g. assets/quickcraft/blocktypes/sunbrick.json", "required": true}
+      }
+    },
+    "vs_edit_asset": {
+      "does": "Edit fields or raw JSON of an asset inside the active mod while preserving comments and formatting, recording undo history and updating the editor Inspector.",
+      "permission": "edit",
+      "uses": ["editor POST /asset/update"],
+      "options": {
+        "path": {"type": "string", "help": "Relative JSON path (defaults to the currently inspected asset)"},
+        "updates": {"type": "object", "help": "Map of field keys (e.g. resistance, lightHsv, displayNameEn, 0.value) to new values. null takes a setting or a list entry out, the word \"null\" writes the value null (as for collisionbox), and the number after the last entry adds one"},
+        "raw_text": {"type": "string", "help": "Optional full replacement JSON text instead of field updates"},
+        "display_name_en": {"type": "string", "help": "Optional English display name update"},
+        "display_name_fr": {"type": "string", "help": "Optional French display name update"}
+      }
+    },
+    "vs_asset_history": {
+      "does": "Undo or redo the last Inspector edit on an asset inside the active mod, restoring its exact previous or next file bytes.",
+      "permission": "edit",
+      "uses": ["editor POST /asset/redo", "editor POST /asset/undo"],
+      "options": {
+        "action": {"type": "string", "help": "undo or redo", "required": true, "here": true},
+        "path": {"type": "string", "help": "Optional relative asset path (defaults to currently inspected asset)"}
+      }
+    },
+    "vs_import_media": {
+      "does": "Import a local PNG texture, modicon.png, 3D shape (.json/.obj/.gltf/.glb), OGG sound, or shader (.vsh/.fsh/.gsh) into the active open mod and inspect it in the editor.",
+      "permission": "edit",
+      "uses": ["editor POST /asset/import"],
+      "options": {
+        "kind": {"type": "string", "help": "texture, icon, shape, sound, or shader", "required": true},
+        "source_path": {"type": "string", "help": "Absolute local path to the source PNG, OGG, shape, or shader file", "also": ["sourcePath"], "required": true},
+        "target_path": {"type": "string", "help": "Optional subpath under textures/, sounds/, shapes/, or shaders/, e.g. block/guildsign.png", "also": ["targetPath"]},
+        "overwrite": {"type": "boolean", "help": "Overwrite an existing file if present (default false)"},
+        "select_in_inspector": {"type": "boolean", "help": "Open the imported asset in the editor Inspector tab (default true)"}
+      }
+    },
+    "vs_import_model": {
+      "does": "Convert a 3D model (.zip, .obj, .fbx, or .blend) into native Vintage Story cuboid/rigged JSON (via headless Blender 5.0) or mesh OBJ + texture PNG and wire the block, item, or creature definition in the active mod.",
+      "permission": "edit",
+      "uses": ["editor POST /model/import"],
+      "options": {
+        "source_path": {"type": "string", "help": "Absolute local path to a .zip (OBJ/FBX), .obj, .fbx, or .blend source", "also": ["sourcePath"], "required": true},
+        "kind": {"type": "string", "help": "Target asset kind: block, item, or entity (creature)", "required": true},
+        "name": {"type": "string", "help": "Lowercase asset/shape name, e.g. lantern or forestcritter", "required": true},
+        "format": {"type": "string", "help": "auto (default: native for creature/FBX/BLEND, obj otherwise), native, or obj"},
+        "size": {"type": "number", "help": "Largest dimension in block units (default 1.0)"},
+        "texture_size": {"type": "integer", "help": "Output PNG size in pixels (16..512, default 128)", "also": ["textureSize"]},
+        "resolution": {"type": "integer", "help": "Voxel cuboid resolution along largest side for native conversion (6..24, default 14)"},
+        "floor": {"type": "boolean", "help": "Rest bottom of model on y=0 instead of centering vertically (default true for entity)"},
+        "motion": {"type": "string", "help": "A creature's walk: file (the file's own), own (made for its body, when the file's looks wrong), or auto (default: the file's if it has one and its bones fit, else own)"},
+        "turn": {"type": "string", "help": "Turn it by 0, 90, 180 or 270 degrees, against the clock seen from above. auto (default) turns a creature to look where it walks; the answer's note says by how much, so that another turn can be asked for"},
+        "create_asset": {"type": "boolean", "help": "Also create wired block/item/entity JSON, C# mesh host if needed, and EN lang entry (default true)", "also": ["createAsset"]},
+        "overwrite": {"type": "boolean", "help": "Overwrite existing files if present (default false)"},
+        "select_in_inspector": {"type": "boolean", "help": "Open the created asset in the editor Inspector tab (default true)", "also": ["selectInInspector"]}
+      }
+    },
+    "vs_preview_asset": {
+      "does": "Preview a block (place ahead of player), item (give to hotbar), creature (spawn ahead of player), sound (play in-world), or shape (preview referencing host asset) directly in the running game.",
+      "permission": "play",
+      "uses": ["editor POST /asset/preview"],
+      "options": {
+        "path": {"type": "string", "help": "Optional relative asset path (defaults to the currently inspected asset)"}
+      }
+    },
+    "vs_engine_schema": {
+      "does": "Read live Vintage Story engine registries (block/item/entity classes, behaviors, AI tasks, materials, draw types, tools) and search vanilla/mod assets (blocks, items, entities, textures, shapes, sounds).",
+      "permission": "watch",
+      "uses": ["editor GET /asset/schema"],
+      "options": {
+        "kind": {"type": "string", "help": "Optional asset index search kind: blocks, items, entities, textures, shapes, or sounds"},
+        "filter": {"type": "string", "help": "Optional substring filter for asset index search"},
+        "domain": {"type": "string", "help": "Optional asset domain filter, e.g. game or mymod"},
+        "limit": {"type": "integer", "help": "Max asset index matches (default 50, max 200)"}
+      }
+    },
+    "vs_content_browse": {
+      "does": "Browse the Content Browser across either the active mod or read-only vanilla Vintage Story assets, returning resolved codes, variant counts, and PNG thumbnail paths.",
+      "permission": "watch",
+      "uses": ["editor GET /content/browse"],
+      "options": {
+        "source": {"type": "string", "help": "mod (default) or vanilla"},
+        "kind": {"type": "string", "help": "all (default), block, item, creature, recipe, patch, media, shader, worldgen, lang, code, character, trait, or characterclass"},
+        "query": {"type": "string", "help": "Optional case-insensitive substring filter"},
+        "limit": {"type": "integer", "help": "Max results to return (default 100, max 500)"}
+      }
+    },
+    "vs_copy_vanilla_asset": {
+      "does": "Clone a vanilla Vintage Story asset into the active mod, remapping vanilla texture/shape/sound references to 'game:...' and creating localization entries.",
+      "permission": "edit",
+      "uses": ["editor POST /content/copy_vanilla"],
+      "options": {
+        "vanilla_path": {"type": "string", "help": "Relative vanilla asset path under game assets, e.g. survival/blocktypes/clay/brick-clinker.json", "also": ["vanillaPath"], "required": true},
+        "new_code": {"type": "string", "help": "New lowercase asset code inside the active mod", "also": ["newCode"], "required": true},
+        "open_in_inspector": {"type": "boolean", "help": "Open the cloned asset in the Inspector tab (default true)", "also": ["openInInspector"]}
+      }
+    },
+    "vs_duplicate_asset": {
+      "does": "Duplicate a JSON asset inside the active mod's assets/ folder under a new code while preserving comments and formatting.",
+      "permission": "edit",
+      "uses": ["editor POST /content/duplicate"],
+      "options": {
+        "path": {"type": "string", "help": "Optional relative path to source JSON asset inside the active mod (defaults to currently inspected asset)"},
+        "new_code": {"type": "string", "help": "New lowercase asset code for the duplicate", "also": ["newCode"], "required": true},
+        "open_in_inspector": {"type": "boolean", "help": "Open the duplicate asset in the Inspector tab (default true)", "also": ["openInInspector"]}
+      }
+    },
+    "vs_delete_asset": {
+      "does": "Safely delete an asset file under assets/ in the active mod (requires confirm=true).",
+      "permission": "edit",
+      "uses": ["editor POST /content/delete"],
+      "options": {
+        "path": {"type": "string", "help": "Relative asset path under assets/ in the active mod", "required": true},
+        "confirm": {"type": "boolean", "help": "Must be true to delete the file", "required": true}
+      }
+    },
+    "vs_asset_variants": {
+      "does": "Inspect variantgroups, *ByType override keys, and expanded variant codes for a block, item, or creature asset (resolving loadFromProperties).",
+      "permission": "watch",
+      "uses": ["editor GET /asset/variants"],
+      "options": {
+        "path": {"type": "string", "help": "Optional relative asset path (defaults to the currently inspected asset)"}
+      }
+    },
+    "vs_translations": {
+      "does": "Audit all mod translations across locales (en, fr, de, etc.) against block, item, creature, and handbook keys, listing missing counts and values.",
+      "permission": "watch",
+      "uses": ["editor GET /translations"],
+      "options": {
+        "locale": {"type": "string", "help": "Optional BCP-47 locale filter, e.g. fr or de"},
+        "missing_only": {"type": "boolean", "help": "Only return rows missing at least one translation (default false)"},
+        "query": {"type": "string", "help": "Optional case-insensitive filter across keys and translated strings"}
+      }
+    },
+    "vs_set_translation": {
+      "does": "Create or update translation entries in one or more mod locale files (assets/<modid>/lang/<locale>.json) while preserving comments and formatting.",
+      "permission": "edit",
+      "uses": ["editor POST /translations"],
+      "options": {
+        "locale": {"type": "string", "help": "Target locale code (e.g. en, fr, de, pt-br)"},
+        "key": {"type": "string", "help": "Translation key for a single edit, e.g. item-spicedloaf"},
+        "value": {"type": "string", "help": "Translated value (omit or null to remove the key when editing a single entry)"},
+        "entries": {"type": "object-array", "help": "Optional array of {locale, key, value} objects for batch multi-locale updates"}
+      }
+    },
+    "vs_patch_preview": {
+      "does": "Simulate a JSON patch file read-only against mod or vanilla Vintage Story assets and return per-entry results plus unified diff of the patched JSON.",
+      "permission": "watch",
+      "uses": ["editor GET /patch/preview"],
+      "options": {
+        "path": {"type": "string", "help": "Optional relative path to a patch file inside the active mod (defaults to currently inspected patch)"}
+      }
+    },
+    "vs_creature_ai": {
+      "does": "Inspect or mutate a creature asset's ordered server taskai aitasks list (add, update, remove, move_up, move_down, reorder) while preserving comments and formatting.",
+      "permission": "edit",
+      "watch": {"action": "list"},
+      "uses": ["editor POST /creature/ai", "editor GET /creature/ai"],
+      "options": {
+        "path": {"type": "string", "help": "Optional creature asset path inside the active mod (defaults to currently inspected creature)"},
+        "action": {"type": "string", "help": "list (default), add, update, remove, move_up, move_down, or reorder"},
+        "index": {"type": "integer", "help": "0-based task index for update, remove, move_up, move_down, reorder, or optional insert index for add"},
+        "to_index": {"type": "integer", "help": "0-based destination index for action=reorder", "also": ["toIndex"]},
+        "task_code": {"type": "string", "help": "AI task code (e.g. wander, idle, fleeentity, seekentity, meleeattack, lookaround)", "also": ["taskCode"]},
+        "props": {"type": "object", "help": "Optional JSON properties to merge into the AI task (e.g. priority, movespeed, seekingRange, damage)"}
+      }
+    },
+    "vs_character_config": {
+      "does": "Read or edit the active mod's player traits (config/traits.json) and character classes (config/characterclasses.json) with vanilla Vintage Story trait catalog validation.",
+      "permission": "edit",
+      "watch": {"action": "get", "without": ["target"]},
+      "uses": ["editor GET /character/config", "editor POST /character/config"],
+      "options": {
+        "target": {"type": "string", "help": "Required for edits: 'traits' or 'classes'"},
+        "action": {"type": "string", "help": "get (default), upsert, remove, or replace"},
+        "entry": {"type": "object", "help": "Trait or character class object for action=upsert"},
+        "code": {"type": "string", "help": "Trait or class code for action=remove"},
+        "entries": {"type": "object-array", "help": "Replacement array of trait or class objects for action=replace"},
+        "validate_traits": {"type": "boolean", "help": "Validate enabled character class trait references against mod + vanilla traits (default true)", "also": ["validateTraits"]},
+        "path": {"type": "string", "help": "The file to change (default: the one in the Inspector)"}
+      }
+    },
+    "vs_character": {
+      "does": "Inspect server and client loaded character classes, traits, active player class, and player Stats (action=get), or switch the online player's active character class live (action=set_class).",
+      "permission": "edit",
+      "watch": {"action": "get", "without": ["class"]},
+      "uses": ["editor GET /character", "editor POST /character/class"],
+      "options": {
+        "action": {"type": "string", "help": "get (default) or set_class", "here": true},
+        "class": {"type": "string", "help": "Target character class code when action=set_class", "also": ["code"]},
+        "initialize_gear": {"type": "boolean", "help": "Whether to re-equip starting class gear when switching class (default false)", "also": ["initializeGear"]}
+      }
+    },
+    "vs_respawn_entity": {
+      "does": "Despawn and respawn a loaded non-player entity fresh in place (by id) preserving position/facing, or respawn all loaded instances matching code (optionally spawn_if_none=true), refreshing the editor Outliner.",
+      "permission": "edit",
+      "uses": ["editor POST /entity/respawn"],
+      "options": {
+        "id": {"type": "integer", "help": "Loaded non-player entity ID to respawn in place"},
+        "code": {"type": "string", "help": "Entity code (e.g. wildherd:moorhound) to respawn all loaded instances"},
+        "spawn_if_none": {"type": "boolean", "help": "When respawning by code and none are loaded, spawn one ahead of the player (default false)", "also": ["spawnIfNone"]}
+      }
+    },
+    "vs_shape": {
+      "does": "Inspect or edit a Vintage Story JSON shape element tree (cuboids, child cuboids, bounds, rotations, texture aliases, animations, and referencing mod assets) while preserving JSON comments and recording undo history.",
+      "permission": "edit",
+      "watch": {"action": "inspect"},
+      "uses": ["editor GET /shape", "editor POST /shape"],
+      "options": {
+        "path": {"type": "string", "help": "Optional relative .json shape path (defaults to currently inspected shape)"},
+        "action": {"type": "string", "help": "inspect (default), add_element, update_element, remove_element, or set_texture"},
+        "element_path": {"type": "string", "help": "Dot-separated element index path such as '0' or '0.1' (omit for root on add_element)", "also": ["elementPath"]},
+        "name": {"type": "string", "help": "Element name (or texture alias key for set_texture)"},
+        "props": {"type": "object", "help": "Optional map of geometry/rotation/texture fields (from, to, rotationOrigin, rotationX/Y/Z, texture, key, value)"},
+        "from": {"type": "string", "help": "Optional cuboid min corner vector 'x, y, z'"},
+        "to": {"type": "string", "help": "Optional cuboid max corner vector 'x, y, z'"},
+        "rotationOrigin": {"type": "string", "help": "Optional rotation origin 'x, y, z'"},
+        "rotationX": {"type": "number", "help": "Optional X rotation degrees"},
+        "rotationY": {"type": "number", "help": "Optional Y rotation degrees"},
+        "rotationZ": {"type": "number", "help": "Optional Z rotation degrees"},
+        "texture": {"type": "string", "help": "Optional face texture key e.g. '#all'"},
+        "key": {"type": "string", "help": "Texture alias key for set_texture"},
+        "value": {"type": "string", "help": "Texture domain:path value for set_texture"}
+      }
+    },
+    "vs_open_model_creator": {
+      "does": "Open a shape JSON file in the configured VS Model Creator (vsmc.exe / vsmc.jar), or inspect the resolved command with dry_run=true.",
+      "permission": "control",
+      "watch": {"if": "dry_run"},
+      "uses": ["editor POST /shape/open-model-creator"],
+      "options": {
+        "path": {"type": "string", "help": "Optional relative .json shape path (defaults to currently inspected shape)"},
+        "dry_run": {"type": "boolean", "help": "Return resolved executable and arguments without launching (default false)", "also": ["dryRun"]}
+      }
+    },
+    "vs_sounds": {
+      "does": "List decoded OpenAL sounds loaded in ScreenManager.soundAudioData with channels, sample rate, PCM byte size, and duration.",
+      "permission": "watch",
+      "uses": ["editor GET /sounds"],
+      "options": {
+        "domain": {"type": "string", "help": "Optional asset domain filter, e.g. game or modid"},
+        "filter": {"type": "string", "help": "Optional substring filter on sound path"},
+        "limit": {"type": "integer", "help": "Max sounds to return (default 100, max 500)"}
+      }
+    },
+    "vs_play_sound": {
+      "does": "Audition an .ogg sound live in the running game world via PlaySoundAt, returning decoded OpenAL cache metadata.",
+      "permission": "play",
+      "uses": ["editor POST /sound/play"],
+      "options": {
+        "code": {"type": "string", "help": "Sound asset location (e.g. modid:block/chime)", "also": ["sound", "location"]},
+        "path": {"type": "string", "help": "Optional relative .ogg path inside active mod (defaults to inspected sound)"},
+        "volume": {"type": "number", "help": "Volume multiplier 0..2 (default 1.0)"},
+        "pitch": {"type": "number", "help": "Pitch multiplier 0.25..3.0 (default 1.0)"},
+        "range": {"type": "number", "help": "Audible range in blocks 1..128 (default 32)"},
+        "x": {"type": "number", "help": "Optional X world coordinate"},
+        "y": {"type": "number", "help": "Optional Y world coordinate"},
+        "z": {"type": "number", "help": "Optional Z world coordinate"}
+      }
+    },
+    "vs_particles": {
+      "does": "Spawn a configurable SimpleParticleProperties burst in the live game world (color, quantity, size, velocity, life, gravity, glow, Cube/Quad model).",
+      "permission": "play",
+      "uses": ["editor POST /particles/spawn"],
+      "options": {
+        "color": {"type": "string", "help": "Hex '#RRGGBB' or '#AARRGGBB' color (default '#FF8822')"},
+        "x": {"type": "number", "help": "Optional X coordinate (defaults ahead of player)"},
+        "y": {"type": "number", "help": "Optional Y coordinate"},
+        "z": {"type": "number", "help": "Optional Z coordinate"},
+        "minQuantity": {"type": "number", "help": "Min particle count (1..500, default 12)", "also": ["min_quantity"]},
+        "maxQuantity": {"type": "number", "help": "Max particle count (1..500, default 24)", "also": ["max_quantity"]},
+        "minSize": {"type": "number", "help": "Min particle size (default 0.25)", "also": ["min_size"]},
+        "maxSize": {"type": "number", "help": "Max particle size (default 0.75)", "also": ["max_size"]},
+        "lifeLength": {"type": "number", "help": "Particle lifetime in seconds (default 1.2)", "also": ["life"]},
+        "gravityEffect": {"type": "number", "help": "Gravity multiplier -2..2 (default 0.1)", "also": ["gravity"]},
+        "glow": {"type": "integer", "help": "Glow level 0..255 (default 160)", "also": ["glowLevel"]},
+        "spread": {"type": "number", "help": "Spawn box half-extent in blocks (default 0.35)"},
+        "model": {"type": "string", "help": "Cube (default) or Quad"},
+        "windAffected": {"type": "boolean", "help": "Whether wind affects particles (default false)"},
+        "terrainCollision": {"type": "boolean", "help": "Whether particles collide with terrain (default true)"},
+        "minVelocity": {"type": "object", "help": "Lowest speed {x, y, z}"},
+        "maxVelocity": {"type": "object", "help": "Highest speed {x, y, z}"}
+      }
+    },
+    "vs_shaders": {
+      "does": "List live compiled shader programs in ShaderRegistry with asset domain, passName, programId, loadError, and disposed counts.",
+      "permission": "watch",
+      "uses": ["editor GET /shaders"],
+      "options": {
+        "domain": {"type": "string", "help": "Optional asset domain filter"},
+        "filter": {"type": "string", "help": "Optional passName substring filter"}
+      }
+    },
+    "vs_preferences": {
+      "does": "Read or update Editor Preferences (installed IDEs, selected code editor, custom program/args, VS Model Creator path/args, and automatic <ModName>.csproj IntelliSense project generation).",
+      "permission": "control",
+      "watch": {"without": ["selected_ide", "custom_program", "custom_arguments", "auto_generate_project_file", "model_creator_path", "model_creator_arguments", "debugger_path"]},
+      "uses": ["editor GET /preferences", "editor POST /preferences"],
+      "options": {
+        "selected_ide": {"type": "string", "help": "Optional IDE id to select (vscode, antigravity, cursor, windsurf, visualstudio, rider, zed, custom)", "also": ["selectedIdeId"]},
+        "custom_program": {"type": "string", "help": "Optional custom IDE executable path when selected_ide is custom", "also": ["customProgram"]},
+        "custom_arguments": {"type": "string", "help": "Optional custom argument template ({folder}, {file}, {line}, {column}, {project})", "also": ["customArguments"]},
+        "auto_generate_project_file": {"type": "boolean", "help": "Generate <ModName>.csproj referencing Vintage Story APIs (default true)", "also": ["autoGenerateProjectFile"]},
+        "model_creator_path": {"type": "string", "help": "Optional path to VS Model Creator (vsmc.exe or vsmc.jar)", "also": ["modelCreatorPath"]},
+        "debugger_path": {"type": "string", "help": "Optional path to netcoredbg.exe, the debugger Windsurf, Cursor and Antigravity use", "also": ["debuggerPath"]},
+        "model_creator_arguments": {"type": "string", "help": "Optional VS Model Creator argument template (default '\"{file}\"')", "also": ["modelCreatorArguments"]}
+      }
+    },
+    "vs_open_code": {
+      "does": "Open the active mod folder or a specific file (and optional line/column) in the configured code editor IDE. Set dry_run=true to inspect the exact command without spawning.",
+      "permission": "control",
+      "watch": {"if": "dry_run"},
+      "uses": ["editor POST /code/open"],
+      "options": {
+        "file": {"type": "string", "help": "Optional file path inside the active mod folder"},
+        "line": {"type": "integer", "help": "Optional 1-based line number"},
+        "column": {"type": "integer", "help": "Optional 1-based column number"},
+        "dry_run": {"type": "boolean", "help": "Preview resolved executable and arguments without launching (default false)", "also": ["dryRun"]}
+      }
+    },
+    "vs_code_templates": {
+      "does": "List all 13 compilable Vintage Story C# class templates (modsystem, block, blockentity, blockbehavior, item, collectiblebehavior, entitybehavior, aitask, command, config, network, dialog, harmony).",
+      "permission": "watch",
+      "uses": ["editor GET /code/templates"],
+      "options": {}
+    },
+    "vs_create_code": {
+      "does": "Scaffold a compilable C# mod class from one of the 13 VS templates, upgrade content mods to type 'code' while preserving comments, sync .csproj + .vscode workspace files, and inspect the generated .cs file.",
+      "permission": "edit",
+      "uses": ["editor POST /code/create"],
+      "options": {
+        "template": {"type": "string", "help": "modsystem, block, blockentity, blockbehavior, item, collectiblebehavior, entitybehavior, aitask, command, config, network, dialog, or harmony", "required": true},
+        "class_name": {"type": "string", "help": "Optional valid C# identifier (defaults from mod/code + template suffix)", "also": ["className"]},
+        "code": {"type": "string", "help": "Optional registration code / command name slug"},
+        "namespace": {"type": "string", "help": "Optional C# namespace (defaults from mod name)"},
+        "folder": {"type": "string", "help": "Optional relative subfolder inside the mod"},
+        "auto_register": {"type": "boolean", "help": "Include companion ModSystem registration class when supported (default true)", "also": ["autoRegister"]},
+        "overwrite": {"type": "boolean", "help": "Overwrite an existing .cs file (default false)"},
+        "select_in_inspector": {"type": "boolean", "help": "Open created .cs file in the Inspector tab (default true)", "also": ["selectInInspector"]},
+        "registration_code": {"type": "string", "help": "Name to register the class under (default: from the class name)", "also": ["registrationCode"]}
+      }
+    },
+    "vs_debug_status": {
+      "does": "Inspect live C# engine runtime status (PID, debuggerAttached, hotReloadSupported, active mod generation, build, lastMode, lastReasons, on-disk Portable PDB path), .vscode workspace configs, and detected debug adapters.",
+      "permission": "watch",
+      "uses": ["editor GET /code/debug"],
+      "options": {}
+    },
+    "vs_debug_attach": {
+      "does": "Sync <ModName>.csproj and .vscode/launch.json/tasks.json/settings.json with the live engine PID and Portable PDB search paths, and open or inspect the IDE debugger attach launch (set dry_run=true to prepare without launching IDE).",
+      "permission": "control",
+      "uses": ["editor POST /code/debug/attach"],
+      "options": {
+        "dry_run": {"type": "boolean", "help": "Sync workspace files and return launch command without spawning the IDE (default false)", "also": ["dryRun"]},
+        "add_debugger": {"type": "boolean", "help": "Windsurf, Cursor and Antigravity, once: let the editor add a small extension to that program that says where netcoredbg is. Without it the call says that this is needed (default false)"}
+      }
+    },
+    "vs_problems": {
+      "does": "Read the editor Problems panel combining ModDoctor diagnostics and live C# / content compile errors with file, line, column, and fix.",
+      "permission": "watch",
+      "uses": ["editor GET /problems"],
+      "options": {}
+    },
+    "vs_select": {
+      "does": "Select a block or entity in the embedded game viewport by raycasting screen coordinates (pixel or normalized 0..1, defaulting to viewport center) or by explicit block/entity coordinates, updating the Outliner and Details panel.",
+      "permission": "play",
+      "uses": ["editor POST /select"],
+      "options": {
+        "x": {"type": "integer", "help": "Optional screen pixel X coordinate"},
+        "y": {"type": "integer", "help": "Optional screen pixel Y coordinate"},
+        "nx": {"type": "number", "help": "Optional normalized viewport X coordinate in 0..1 (default 0.5 when no target specified)"},
+        "ny": {"type": "number", "help": "Optional normalized viewport Y coordinate in 0..1 (default 0.5 when no target specified)"},
+        "range": {"type": "number", "help": "Raycast distance limit in blocks (default 64)"},
+        "kind": {"type": "string", "help": "Optional explicit selection kind: block or entity"},
+        "id": {"type": "integer", "help": "Entity ID when kind=entity"},
+        "bx": {"type": "integer", "help": "Block X coordinate when kind=block"},
+        "by": {"type": "integer", "help": "Block Y coordinate when kind=block"},
+        "bz": {"type": "integer", "help": "Block Z coordinate when kind=block"},
+        "open_asset": {"type": "boolean", "help": "If selected type belongs to the active mod, also open it in the Asset Inspector", "also": ["openAsset"]},
+        "z": {"type": "integer", "help": "Block Z coordinate when kind is block and x and y are block coordinates"},
+        "includeSelf": {"type": "boolean", "help": "Let the ray hit the player too"}
+      }
+    },
+    "vs_focus": {
+      "does": "Aim the ejected camera or player gaze at the currently selected object (or specified entity id / x,y,z target) without grabbing the mouse.",
+      "permission": "play",
+      "uses": ["editor POST /focus"],
+      "options": {
+        "kind": {"type": "string", "help": "Optional target kind override: block or entity"},
+        "id": {"type": "integer", "help": "Optional entity ID override"},
+        "x": {"type": "number", "help": "Optional target world X"},
+        "y": {"type": "number", "help": "Optional target world Y"},
+        "z": {"type": "number", "help": "Optional target world Z"}
+      }
+    },
+    "vs_teleport_selected": {
+      "does": "Move the player safely near the currently selected entity or block (or explicit coordinates) and look toward it.",
+      "permission": "play",
+      "uses": ["editor POST /teleport_selected"],
+      "options": {
+        "kind": {"type": "string", "help": "Optional target kind override: block or entity"},
+        "id": {"type": "integer", "help": "Optional entity ID override"},
+        "x": {"type": "number", "help": "Optional target world X"},
+        "y": {"type": "number", "help": "Optional target world Y"},
+        "z": {"type": "number", "help": "Optional target world Z"}
+      }
+    },
+    "vs_world_gen": {
+      "does": "Inspect live worldgen deposits, blockpatches, structures, landforms, rock strata, blocklayer counts, and active world/queue state.",
+      "permission": "watch",
+      "uses": ["editor GET /world/gen"],
+      "options": {
+        "domain": {"type": "string", "help": "Optional mod domain filter, e.g. game or terracraft"},
+        "filter": {"type": "string", "help": "Optional substring filter"}
+      }
+    },
+    "vs_world_regen": {
+      "does": "Delete and regenerate chunk columns in a radius around (cx, cz) or the player chunk without blocking server ticks, optionally scanning regenerated chunks for block codes or structures.",
+      "permission": "edit",
+      "uses": ["editor POST /world/regen"],
+      "options": {
+        "cx": {"type": "integer", "help": "Optional center chunk X (defaults to player chunk X)"},
+        "cz": {"type": "integer", "help": "Optional center chunk Z (defaults to player chunk Z)"},
+        "radius": {"type": "integer", "help": "Chunk radius around center 0..4 (default 1 => 3x3 columns)"},
+        "wait": {"type": "boolean", "help": "Wait until regenerated columns finish all worldgen passes (default true)"},
+        "timeout_ms": {"type": "integer", "help": "Max wait milliseconds 2000..120000 (default 30000)"},
+        "scan_codes": {"type": "array", "help": "Optional block codes to scan after regeneration completes", "also": ["codes"]},
+        "structure_filter": {"type": "string", "help": "Optional substring filter for GeneratedStructures in bounds", "also": ["structureFilter"]}
+      }
+    },
+    "vs_world_scan": {
+      "does": "Scan loaded chunks in a radius around (cx, cz) or the player chunk for matching block counts/positions and GeneratedStructures.",
+      "permission": "watch",
+      "uses": ["editor POST /world/scan"],
+      "options": {
+        "cx": {"type": "integer", "help": "Optional center chunk X (defaults to player chunk X)"},
+        "cz": {"type": "integer", "help": "Optional center chunk Z (defaults to player chunk Z)"},
+        "radius": {"type": "integer", "help": "Chunk radius around center 0..6 (default 2)"},
+        "codes": {"type": "array", "help": "Optional block codes to count across loaded chunk layers"},
+        "structure_filter": {"type": "string", "help": "Optional substring filter for GeneratedStructures in bounds", "also": ["structureFilter"]}
+      }
+    },
+    "vs_world_settings": {
+      "does": "Read or update live world.Config attributes across both server and client (action=get or set).",
+      "permission": "edit",
+      "watch": {"action": "get", "without": ["code", "updates"]},
+      "uses": ["editor GET /world/settings", "editor POST /world/settings"],
+      "options": {
+        "action": {"type": "string", "help": "get (default) or set", "here": true},
+        "mod": {"type": "string", "help": "Optional mod domain filter for action=get", "also": ["domain"]},
+        "filter": {"type": "string", "help": "Optional attribute code/category substring filter for action=get"},
+        "code": {"type": "string", "help": "Attribute code to update when action=set"},
+        "value": {"type": "string|number|boolean", "help": "New value when action=set (parsed to attribute's declared type)"},
+        "updates": {"type": "object", "help": "Optional map of multiple attribute code -> value pairs when action=set"}
+      }
+    },
+    "vs_world_environment": {
+      "does": "Inspect or control live game time, pause/speed, season override/month, and regional weather/wind/precipitation (action=get or set).",
+      "permission": "edit",
+      "watch": {"action": "get", "without": "any"},
+      "uses": ["editor GET /world/environment", "editor POST /world/environment"],
+      "options": {
+        "action": {"type": "string", "help": "get (default) or set", "here": true},
+        "time_preset": {"type": "string", "help": "dawn, morning, noon, day, afternoon, dusk, night, or midnight", "also": ["timePreset"]},
+        "hour": {"type": "number", "help": "Explicit hour of day 0..24"},
+        "add_hours": {"type": "number", "help": "Hours to advance/rewind calendar", "also": ["addHours"]},
+        "add_days": {"type": "number", "help": "Days to advance/rewind calendar", "also": ["addDays"]},
+        "paused": {"type": "boolean", "help": "Pause or resume calendar time progression"},
+        "speed_of_time": {"type": "number", "help": "Baseline calendar speed multiplier", "also": ["speedOfTime"]},
+        "calendar_speed_mul": {"type": "number", "help": "Global calendar speed multiplier", "also": ["calendarSpeedMul"]},
+        "timelapse": {"type": "number", "help": "Timelapse speed multiplier"},
+        "season": {"type": "string", "help": "spring, summer, fall, winter, or auto"},
+        "season_override": {"type": "number|null", "help": "Raw season override fraction 0..1 or null", "also": ["seasonOverride"]},
+        "month": {"type": "integer", "help": "Calendar month 1..12"},
+        "weather_pattern": {"type": "string", "help": "Regional weather pattern code, e.g. clear, light-rain, heavy-rain", "also": ["weatherPattern"]},
+        "wind_pattern": {"type": "string", "help": "Regional wind pattern code", "also": ["windPattern"]},
+        "weather_event": {"type": "string", "help": "Regional weather event code", "also": ["weatherEvent"]},
+        "override_precipitation": {"type": "number|null", "help": "Global precipitation override 0..1 or null", "also": ["overridePrecipitation"]},
+        "auto_change_patterns": {"type": "boolean", "help": "Enable/disable automatic regional weather changes", "also": ["autoChangePatterns"]},
+        "stop_rain": {"type": "boolean", "help": "Clear precipitation immediately and switch to clear pattern", "also": ["stopRain"]}
+      }
+    },
+    "vs_worldconfig": {
+      "does": "Read, add/update, or remove attributes in the active mod's root worldconfig.json and EN/FR localization files with undo history.",
+      "permission": "edit",
+      "watch": {"action": "get", "without": ["code", "attribute"]},
+      "uses": ["editor GET /worldconfig", "editor POST /worldconfig"],
+      "options": {
+        "action": {"type": "string", "help": "get (default), upsert, add, edit, or remove"},
+        "code": {"type": "string", "help": "World config attribute code, e.g. terracraftYield"},
+        "data_type": {"type": "string", "help": "dropdown (default), bool, intinput, doubleinput, intrange, doublerange, string, or stringrange", "also": ["dataType"]},
+        "category": {"type": "string", "help": "Settings category key (defaults to modId)"},
+        "category_label": {"type": "string", "help": "Display label for the category", "also": ["categoryLabel"]},
+        "default": {"type": "string", "help": "Default value for the attribute"},
+        "values": {"type": "array", "help": "Valid values array or comma-separated list (required/defaulted for dropdown)"},
+        "names": {"type": "array", "help": "Localization suffix keys aligned with values"},
+        "label": {"type": "string", "help": "English display label", "also": ["display_name"]},
+        "label_fr": {"type": "string", "help": "Optional French display label", "also": ["display_name_fr"]},
+        "description": {"type": "string", "help": "English tooltip description"},
+        "option_labels": {"type": "array", "help": "English display labels aligned with values", "also": ["optionLabels"]},
+        "on_customize_screen": {"type": "boolean", "help": "Show attribute on Customize World screen (default true)", "also": ["onCustomizeScreen"]},
+        "only_during_world_create": {"type": "boolean", "help": "Lock attribute after world creation (default false)", "also": ["onlyDuringWorldCreate"]},
+        "min": {"type": "number", "help": "Optional minimum bound for int/double types"},
+        "max": {"type": "number", "help": "Optional maximum bound for int/double types"},
+        "step": {"type": "number", "help": "Optional step size for numeric types"},
+        "select_in_inspector": {"type": "boolean", "help": "Open worldconfig.json in Inspector after editing (default true)", "also": ["selectInInspector"]},
+        "description_fr": {"type": "string", "help": "French description (default: the English one)"},
+        "option_labels_fr": {"type": "array", "help": "French display labels aligned with values", "also": ["optionLabelsFr"]},
+        "attribute": {"type": "object", "help": "The attribute as one object, in place of the separate options", "also": ["spec"]}
+      }
+    },
+    "vs_manifest": {
+      "does": "Inspect or edit modinfo.json metadata (name, version, SemVer bump, networkVersion, type, side, description, website, authors, contributors, requiredOnClient/Server, iconPath, and dependencies) while preserving comments and recording undo history.",
+      "permission": "edit",
+      "watch": {"action": "get", "without": "any", "except": ["select_in_inspector"]},
+      "uses": ["editor GET /manifest", "editor POST /manifest"],
+      "options": {
+        "action": {"type": "string", "help": "get (default), edit, bump, set_dependency, or remove_dependency"},
+        "bump": {"type": "string", "help": "SemVer bump mode: patch, minor, major, prerelease, or release"},
+        "prerelease_label": {"type": "string", "help": "Optional prerelease label when bump=prerelease (default 'rc')", "also": ["prereleaseLabel"]},
+        "name": {"type": "string", "help": "Display name"},
+        "version": {"type": "string", "help": "Explicit SemVer version string"},
+        "network_version": {"type": "string", "help": "Optional SemVer networkVersion (empty string removes)", "also": ["networkVersion"]},
+        "type": {"type": "string", "help": "code, content, or theme"},
+        "side": {"type": "string", "help": "Universal, Server, or Client"},
+        "description": {"type": "string", "help": "Mod description"},
+        "website": {"type": "string", "help": "Project http/https URL"},
+        "authors": {"type": "array", "help": "List of author names"},
+        "contributors": {"type": "array", "help": "List of contributor names"},
+        "required_on_client": {"type": "boolean", "help": "Whether required on client", "also": ["requiredOnClient"]},
+        "required_on_server": {"type": "boolean", "help": "Whether required on server", "also": ["requiredOnServer"]},
+        "icon_path": {"type": "string", "help": "Relative path to modicon.png (empty string clears)", "also": ["iconPath"]},
+        "dependency_modid": {"type": "string", "help": "Dependency modid for set_dependency/remove_dependency", "also": ["dependencyModId", "modid", "code"]},
+        "dependency_version": {"type": "string", "help": "SemVer constraint or '*' for set_dependency", "also": ["dependencyVersion"]},
+        "dependencies": {"type": "object", "help": "Optional full replacement dependency map { modid: version }"},
+        "select_in_inspector": {"type": "boolean", "help": "Open modinfo.json in Inspector after editing (default true)", "also": ["selectInInspector"]},
+        "set_dependency": {"type": "object", "help": "The dependency as one object {dependency_modid, dependency_version}"}
+      }
+    },
+    "vs_release_preflight": {
+      "does": "Run a non-mutating release readiness pre-flight audit on modinfo.json, ModDoctor, dependencies against detected game version and open mods, PACKAGE-1 layout, modicon.png, metadata, translations, pending edits, and Git remote.",
+      "permission": "watch",
+      "uses": ["editor GET /ship/preflight", "editor POST /ship/preflight"],
+      "options": {
+        "mod": {"type": "string", "help": "Optional open mod name or folder (defaults to active mod)"}
+      }
+    },
+    "vs_packages": {
+      "does": "List packaged .zip archives under run/packages with manifest metadata, size, SHA-256, stock server verification receipt status, and release bundle presence.",
+      "permission": "watch",
+      "uses": ["editor GET /ship/packages"],
+      "options": {
+        "mod_id": {"type": "string", "help": "Optional modid or mod name filter", "also": ["modId"]}
+      }
+    },
+    "vs_verify_package": {
+      "does": "Audit a packaged .zip under run/packages and boot an isolated stock VintagestoryServer.exe profile (with zero VSLIVE_* vars or APPDATA mutation) to verify clean load, RunGame startup, /stop shutdown, and logs, saving verify-receipt.json.",
+      "permission": "control",
+      "uses": ["editor POST /ship/verify"],
+      "options": {
+        "archive": {"type": "string", "help": "Optional archive path or relative path inside run/packages (defaults to newest archive for active mod)"},
+        "timeout_seconds": {"type": "integer", "help": "Stock server startup timeout in seconds 30..240 (default 120)", "also": ["timeoutSeconds"]},
+        "strict_warnings": {"type": "boolean", "help": "Fail if stock server emits any [Warning] log lines (default false)", "also": ["strictWarnings"]},
+        "peer_archives": {"type": "array", "help": "Optional companion ZIP paths under run/packages to load alongside target archive", "also": ["peerArchives"]}
+      }
+    },
+    "vs_release_bundle": {
+      "does": "Generate release artifacts (CHECKSUMS.sha256, RELEASE_NOTES.md, github-release.json, moddb-manifest.json, and modicon.png) inside run/packages/<stamp>/release/ for a packaged ZIP.",
+      "permission": "control",
+      "uses": ["editor POST /ship/release-bundle"],
+      "options": {
+        "archive": {"type": "string", "help": "Optional archive path under run/packages (defaults to newest archive for active mod)"},
+        "changelog": {"type": "array", "help": "Optional release note bullet lines"},
+        "game_versions": {"type": "array", "help": "Optional supported Vintage Story versions (defaults to pinned game dep + installed version)", "also": ["gameVersions"]},
+        "github_repo": {"type": "string", "help": "Optional GitHub owner/repo override", "also": ["repo"]},
+        "tag": {"type": "string", "help": "Optional git release tag (defaults to v<version>)"},
+        "title": {"type": "string", "help": "Optional release title"},
+        "draft": {"type": "boolean", "help": "Mark GitHub release spec as draft (default true)"},
+        "prerelease": {"type": "boolean", "help": "Mark GitHub release spec as prerelease"}
+      }
+    },
+    "vs_publish_release": {
+      "does": "Prepare and optionally execute a release to GitHub (via gh CLI) or generate a ModDB portal readiness manifest. Defaults to dry_run=true; live GitHub upload requires dry_run=false and confirm=true.",
+      "permission": "control",
+      "uses": ["editor POST /ship/publish"],
+      "options": {
+        "target": {"type": "string", "help": "Required: 'github' or 'moddb'", "required": true},
+        "archive": {"type": "string", "help": "Optional archive path under run/packages (defaults to newest archive for active mod)"},
+        "repo": {"type": "string", "help": "GitHub owner/repo (auto-detected from git remote if omitted)", "also": ["github_repo"]},
+        "tag": {"type": "string", "help": "Release tag (defaults to v<version>)"},
+        "title": {"type": "string", "help": "Release title"},
+        "draft": {"type": "boolean", "help": "Create GitHub release as draft (default true)"},
+        "prerelease": {"type": "boolean", "help": "Mark GitHub release as prerelease"},
+        "changelog": {"type": "array", "help": "Optional release note bullet lines"},
+        "game_versions": {"type": "array", "help": "Optional supported game versions", "also": ["gameVersions"]},
+        "dry_run": {"type": "boolean", "help": "Preview command/checklist without uploading (default true)", "also": ["dryRun"]},
+        "confirm": {"type": "boolean", "help": "Must be true alongside dry_run=false to execute live 'gh release create'"}
+      }
+    },
+    "vs_logs": {
+      "does": "The last lines of a log: live (the live core), client or server (the game's own logs). Optional filter text.",
+      "permission": "watch",
+      "uses": [],
+      "options": {
+        "source": {"type": "string", "help": "live, client or server", "here": true},
+        "lines": {"type": "integer", "help": "How many lines (default 40)", "here": true},
+        "filter": {"type": "string", "help": "Only lines containing this text", "here": true}
+      }
+    }
+  },
+  "game": {
+    "GET /status": {
+      "does": "Whether the game is loading or in a world, which mods are live, the engine check and anything blocking changes",
+      "also": ["GET /"],
+      "options": {}
+    },
+    "GET /screenshot": {
+      "does": "A PNG of what the game shows",
+      "options": {"max_width": {}}
+    },
+    "GET /player": {
+      "does": "Where the player is, where they look and what they look at",
+      "options": {}
+    },
+    "GET /hotbar": {
+      "does": "The code and count in each hotbar slot, as the server has them",
+      "options": {}
+    },
+    "GET /chat": {
+      "does": "The latest chat lines",
+      "options": {"count": {}}
+    },
+    "POST /command": {
+      "does": "Run a chat command as the player and return the replies",
+      "options": {"text": {}, "wait_ms": {}}
+    },
+    "POST /look": {
+      "does": "Turn the camera to a yaw and pitch, or to face a position",
+      "options": {"pitch": {}, "x": {}, "y": {}, "yaw": {}, "z": {}}
+    },
+    "POST /teleport": {
+      "does": "Move the player",
+      "options": {"x": {}, "y": {}, "z": {}}
+    },
+    "GET /block": {
+      "does": "The block, its block entity and its slots at a position, on the server and the client",
+      "options": {"condition_world": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /block": {
+      "does": "Place a block",
+      "options": {"code": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /block/break": {
+      "does": "Break an expected block once, the way the player would",
+      "options": {"allow_immediate_pickup": {}, "expected_code": {}, "expected_tool": {}, "face": {}, "slot": {}, "world": {}, "x": {},
+                  "y": {}, "z": {}}
+    },
+    "POST /interact": {
+      "does": "Right-click a block as the player",
+      "options": {"wait_ms": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /craft": {
+      "does": "Craft from a 3x3 grid of item codes",
+      "options": {
+        "grid": {"help": "Nine item codes, row by row; null for an empty slot"}
+      }
+    },
+    "GET /recipes": {
+      "does": "The live recipes: how many of each family, or one family's recipes",
+      "options": {
+        "family": {"help": "Recipe family; leave out for a count of each"},
+        "file": {"help": "Only recipes from this file"},
+        "name": {"help": "Only recipes with this name"},
+        "owner": {"help": "Only recipes of this mod"}
+      }
+    },
+    "POST /world/remove": {
+      "does": "Remove every stack, dropped item and placed copy of some codes from the loaded world",
+      "options": {"codes": {}, "dry_run": {}, "missing": {}}
+    },
+    "GET /creative": {
+      "does": "What the creative inventory lists, on the server and the client",
+      "options": {
+        "search": {"help": "Text in the code or name"}
+      }
+    },
+    "GET /type": {
+      "does": "A block, item or creature type as the server and the client see it",
+      "options": {"code": {}, "kind": {}}
+    },
+    "GET /live": {
+      "does": "Every live mod: pending changes, last result, code generation and memory",
+      "options": {}
+    },
+    "POST /compatibility": {
+      "does": "Start a separate throwaway server with the saved mods and report whether they load",
+      "reads": true,
+      "options": {"timeoutSeconds": {}}
+    },
+    "POST /package": {
+      "does": "Export one open mod to a ZIP under run/packages",
+      "options": {"mod": {}}
+    },
+    "GET /compile": {
+      "does": "The state of compiling: pending changes, progress and the last result",
+      "options": {}
+    },
+    "POST /compile": {
+      "does": "Apply the pending code and content of one mod, or of all of them",
+      "options": {"mod": {}}
+    },
+    "POST /compile/mode": {
+      "does": "Turn Apply on save on or off",
+      "options": {
+        "applyOnSave": {"help": "true or false"}
+      }
+    },
+    "GET /failures": {
+      "does": "Live changes the game could not take",
+      "options": {
+        "since": {"help": "Only failures after this number"}
+      }
+    },
+    "POST /mod/open": {
+      "does": "Join a mod to the running world",
+      "options": {
+        "mod": {"help": "The mod's folder"},
+        "world": {"help": "The world the caller expects"}
+      }
+    },
+    "POST /world/reload": {
+      "does": "Leave the world and load it again in the same engine",
+      "options": {}
+    },
+    "GET /entities": {
+      "does": "Loaded entities, nearest the player first",
+      "options": {
+        "code": {},
+        "condition_id": {},
+        "condition_world": {},
+        "limit": {},
+        "placement": {"help": "1 for the creatures that can be placed and where"}
+      }
+    },
+    "POST /entity/place": {
+      "does": "Place a creature where the editor's preview shows it",
+      "options": {
+        "code": {},
+        "process": {"help": "The game process the caller expects"},
+        "world": {"help": "The world the caller expects"},
+        "x": {},
+        "y": {},
+        "z": {}
+      }
+    },
+    "POST /entity/spawn": {
+      "does": "Spawn a creature at a position",
+      "options": {"code": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /entity/respawn": {
+      "does": "Replace a loaded entity with a fresh one in the same place",
+      "options": {"code": {}, "id": {}, "spawnIfNone": {}}
+    },
+    "POST /entity/remove": {
+      "does": "Remove an entity",
+      "options": {"id": {}}
+    },
+    "GET /character": {
+      "does": "The loaded classes and traits, and the player's class and stats",
+      "options": {}
+    },
+    "POST /character/class": {
+      "does": "Change the player's class",
+      "options": {"class": {"also": ["code"]}, "initializeGear": {}}
+    },
+    "GET /sounds": {
+      "does": "The sounds the game has loaded",
+      "options": {"domain": {}, "filter": {}, "limit": {}}
+    },
+    "POST /sound/play": {
+      "does": "Play a sound in the world",
+      "options": {"code": {"also": ["sound", "location"]}, "pitch": {}, "range": {}, "volume": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /particles/spawn": {
+      "does": "Spawn a burst of particles",
+      "options": {"color": {}, "max_quantity": {"also": ["maxQuantity"]}, "max_size": {"also": ["maxSize"]},
+                  "min_quantity": {"also": ["minQuantity"]}, "min_size": {"also": ["minSize"]}, "model": {}, "spread": {}, "x": {},
+                  "y": {}, "z": {}, "glowLevel": {"also": ["glow"]}, "gravityEffect": {"also": ["gravity"]},
+                  "lifeLength": {"also": ["life"]}, "maxVelocity": {}, "minVelocity": {}, "terrainCollision": {}, "windAffected": {}}
+    },
+    "GET /shaders": {
+      "does": "The compiled shader programs and any errors",
+      "options": {"domain": {}, "filter": {}}
+    },
+    "GET /hotkeys": {
+      "does": "The registered hotkeys and their keys",
+      "options": {}
+    },
+    "POST /hotkey": {
+      "does": "Trigger a hotkey",
+      "options": {"code": {}}
+    },
+    "GET /inventory": {
+      "does": "The player's slots on the server and the client",
+      "options": {}
+    },
+    "POST /give": {
+      "does": "Give the player an item or block",
+      "options": {"code": {}, "count": {}, "select": {}, "slot": {}}
+    },
+    "POST /item/use": {
+      "does": "Use the held item",
+      "options": {"action": {}, "cancel": {}, "hold_ms": {"also": ["holdMs"]}, "mode": {}, "reason": {},
+                  "seconds_used": {"also": ["secondsUsed"]}, "slot": {}, "x": {}, "y": {}, "z": {}, "entityId": {}}
+    },
+    "GET /viewport": {
+      "does": "The viewport mode and the camera",
+      "options": {}
+    },
+    "POST /viewport": {
+      "does": "Change the viewport mode, the camera, or where the player stands",
+      "options": {"camera": {}, "camera_mode": {"also": ["cameraMode"]}, "fly": {}, "mode": {},
+                  "move_player_to_camera": {"also": ["movePlayerToCamera"]}}
+    },
+    "GET /debug/overlay": {
+      "does": "Which debug shapes are drawn",
+      "options": {}
+    },
+    "POST /debug/overlay": {
+      "does": "Choose which debug shapes are drawn",
+      "options": {"enabled": {}, "max_distance": {"also": ["maxDistance"]}, "show_entities": {"also": ["showEntities"]},
+                  "show_mod_lines": {"also": ["showModLines"]}}
+    },
+    "POST /click": {
+      "does": "Move, click, release or scroll inside the game window without touching the real pointer",
+      "options": {"action": {}, "alt": {}, "button": {}, "ctrl": {}, "delta": {}, "nx": {}, "ny": {}, "shift": {}, "x": {}, "y": {}}
+    },
+    "POST /key": {
+      "does": "Send a key or text to the game without touching the real keyboard",
+      "options": {"action": {}, "alt": {}, "ctrl": {}, "hold_ms": {}, "key": {}, "key_code": {"also": ["keyCode"]}, "shift": {}, "text": {}}
+    },
+    "GET /select": {
+      "does": "What is selected in the viewport",
+      "options": {}
+    },
+    "POST /select": {
+      "does": "Select a block or entity, by a point on the screen or directly",
+      "options": {"bx": {}, "by": {}, "bz": {}, "id": {}, "kind": {}, "nx": {}, "ny": {}, "range": {}, "x": {}, "y": {}, "z": {},
+                  "includeSelf": {}}
+    },
+    "GET /schema": {
+      "does": "What the engine has registered: classes, behaviors, AI tasks, materials and so on",
+      "options": {"domain": {}, "filter": {}, "kind": {}, "limit": {}}
+    },
+    "GET /dialogs": {
+      "does": "The game windows that are open",
+      "options": {"elements": {}}
+    },
+    "GET /worldconfig/customize": {
+      "does": "The world options as the game's Customize screen shows them",
+      "options": {"code": {}, "mod": {}, "langKey": {}}
+    },
+    "POST /worldconfig/customize": {
+      "does": "Drive the game's Customize screen",
+      "options": {"action": {}, "code": {}, "tab": {}, "value": {}, "playStyle": {}, "worldName": {}}
+    },
+    "GET /world/gen": {
+      "does": "The live world generation: deposits, patches, structures, landforms",
+      "options": {"domain": {}, "filter": {}}
+    },
+    "POST /world/regen": {
+      "does": "Delete and regenerate chunks around a place",
+      "options": {"cx": {}, "cz": {}, "radius": {}, "scan_codes": {"also": ["codes"]}, "structure_filter": {"also": ["structureFilter"]},
+                  "timeout_ms": {}, "wait": {}}
+    },
+    "GET /world/scan": {
+      "does": "Count blocks and generated structures in loaded chunks",
+      "options": {"codes": {}, "cx": {}, "cz": {}, "radius": {}, "structure_filter": {}}
+    },
+    "POST /world/scan": {
+      "does": "Count blocks and generated structures in loaded chunks",
+      "reads": true,
+      "options": {"codes": {}, "cx": {}, "cz": {}, "radius": {}, "structure_filter": {"also": ["structureFilter"]}}
+    },
+    "GET /world/settings": {
+      "does": "The world's settings on the server and the client",
+      "options": {"filter": {}, "mod": {}}
+    },
+    "POST /world/settings": {
+      "does": "Change world settings",
+      "options": {"code": {}, "updates": {}, "value": {}}
+    },
+    "GET /world/environment": {
+      "does": "The time, season and weather",
+      "options": {}
+    },
+    "POST /world/environment": {
+      "does": "Change the time, season or weather",
+      "options": {"add_days": {"also": ["addDays"]}, "add_hours": {"also": ["addHours"]},
+                  "auto_change_patterns": {"also": ["autoChangePatterns"]}, "calendar_speed_mul": {"also": ["calendarSpeedMul"]},
+                  "hour": {}, "month": {}, "override_precipitation": {"also": ["overridePrecipitation"]}, "paused": {}, "season": {},
+                  "season_override": {"also": ["seasonOverride"]}, "speed_of_time": {"also": ["speedOfTime"]},
+                  "stop_rain": {"also": ["stopRain"]}, "time_preset": {"also": ["timePreset"]}, "timelapse": {},
+                  "weather_event": {"also": ["weatherEvent"]}, "weather_pattern": {"also": ["weatherPattern"]},
+                  "wind_pattern": {"also": ["windPattern"]}}
+    },
+    "POST /dialogs/close": {
+      "does": "Close every open window in the game",
+      "options": {}
+    },
+    "POST /quit": {
+      "does": "Save the world and close the game",
+      "options": {
+        "process": {"help": "The game process the caller expects; another one refuses"}
+      }
+    }
+  },
+  "editor": {
+    "GET /health": {
+      "does": "Whether this is a vs-live editor, and its ports",
+      "noSecret": true,
+      "options": {}
+    },
+    "GET /state": {
+      "does": "What the editor shows: the game, its viewport, the world, the open mod and Live edits",
+      "also": ["GET /"],
+      "options": {}
+    },
+    "GET /screenshot": {
+      "does": "A PNG of the editor window",
+      "options": {"max_width": {}}
+    },
+    "POST /layout": {
+      "does": "Float, dock or tab a panel, or save or reset the layout",
+      "options": {"action": {}, "panel": {}, "target": {}}
+    },
+    "POST /play": {
+      "does": "Start the game in a world, or join a server on this computer",
+      "options": {"add_mod_paths": {"also": ["addModPaths"]}, "join": {}, "load_open_mod": {"also": ["loadOpenMod"]}, "password": {},
+                  "play_style": {"also": ["playStyle"]}, "world": {}}
+    },
+    "POST /join": {
+      "does": "Join a server on this computer",
+      "options": {
+        "add_mod_paths": {"also": ["addModPaths"]},
+        "join": {"help": "Address of the server, such as 127.0.0.1:42420"},
+        "load_open_mod": {"also": ["loadOpenMod"]},
+        "password": {}
+      }
+    },
+    "POST /stop": {
+      "does": "Close the game; the editor stays open",
+      "options": {}
+    },
+    "POST /inspect": {
+      "does": "Show the Outliner, or follow one entity in it",
+      "options": {"id": {}}
+    },
+    "POST /place": {
+      "does": "Place the creature chosen in the Outliner",
+      "options": {"code": {}}
+    },
+    "POST /select": {
+      "does": "Select a block or entity in the viewport",
+      "optionsOf": "game POST /select",
+      "options": {"open_asset": {"also": ["openAsset"]}}
+    },
+    "POST /focus": {
+      "does": "Aim the camera, or the player, at the selection or a target",
+      "options": {"id": {}, "kind": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /teleport_selected": {
+      "does": "Move the player next to the selection or a target",
+      "options": {"id": {}, "kind": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /select/open_asset": {
+      "does": "Open the selected thing's file in the Inspector",
+      "options": {}
+    },
+    "POST /select/remove": {
+      "does": "Remove the selected entity",
+      "options": {}
+    },
+    "GET /check": {
+      "does": "Run the Mod Doctor on the open mod",
+      "options": {}
+    },
+    "POST /open": {
+      "does": "Open a mod",
+      "options": {"mod": {}}
+    },
+    "POST /package": {
+      "does": "Export one open mod to a ZIP under run/packages",
+      "options": {"mod": {}}
+    },
+    "POST /mod/create": {
+      "does": "Create a new mod",
+      "options": {"description": {}, "folder": {}, "mod_id": {"also": ["modId"]}, "name": {}, "open": {},
+                  "parent_dir": {"also": ["parentDir"]}, "side": {}, "type": {}, "version": {}}
+    },
+    "POST /asset/create": {
+      "does": "Create an asset or a class in the open mod",
+      "anyOption": "without spec, the request itself is the spec",
+      "options": {
+        "kind": {"help": "What to create, such as block, item, recipe or creature"},
+        "select_in_inspector": {},
+        "spec": {"help": "Its fields"}
+      }
+    },
+    "GET /asset/list": {
+      "does": "The open mod's files",
+      "options": {}
+    },
+    "GET /asset/read": {
+      "does": "Read an asset and show it in the Inspector",
+      "options": {"path": {}}
+    },
+    "POST /asset/update": {
+      "does": "Change fields, the raw text or the names of an asset",
+      "options": {"display_name_en": {}, "display_name_fr": {}, "path": {}, "raw_text": {}, "updates": {}}
+    },
+    "POST /asset/undo": {
+      "does": "Undo the last change to an asset",
+      "options": {"path": {}}
+    },
+    "POST /asset/redo": {
+      "does": "Redo the last undone change to an asset",
+      "options": {"path": {}}
+    },
+    "POST /asset/import": {
+      "does": "Import a texture, icon, shape or sound",
+      "options": {"kind": {}, "overwrite": {}, "select_in_inspector": {}, "source_path": {"also": ["sourcePath"]},
+                  "target_path": {"also": ["targetPath"]}}
+    },
+    "POST /model/import": {
+      "does": "Convert a 3D model to a Vintage Story shape",
+      "options": {"create_asset": {"also": ["createAsset"]}, "floor": {}, "format": {}, "kind": {}, "motion": {}, "name": {}, "overwrite": {},
+                  "resolution": {}, "select_in_inspector": {"also": ["selectInInspector"]}, "size": {},
+                  "source_path": {"also": ["sourcePath"]}, "texture_size": {"also": ["textureSize"]}, "turn": {}}
+    },
+    "POST /asset/preview": {
+      "does": "Show an asset in the running world",
+      "options": {"path": {}}
+    },
+    "GET /asset/schema": {
+      "does": "What the engine has registered: classes, behaviors, AI tasks, materials and so on",
+      "options": {"domain": {}, "filter": {}, "kind": {}, "limit": {}}
+    },
+    "GET /content/browse": {
+      "does": "Browse the open mod's or the game's own assets",
+      "options": {"kind": {}, "limit": {}, "query": {}, "source": {}}
+    },
+    "POST /content/copy_vanilla": {
+      "does": "Copy one of the game's assets into the open mod",
+      "options": {"new_code": {"also": ["newCode"]}, "open_in_inspector": {"also": ["openInInspector"]},
+                  "vanilla_path": {"also": ["vanillaPath"]}}
+    },
+    "POST /content/duplicate": {
+      "does": "Duplicate an asset of the open mod",
+      "options": {"new_code": {"also": ["newCode"]}, "open_in_inspector": {"also": ["openInInspector"]}, "path": {}}
+    },
+    "POST /content/delete": {
+      "does": "Delete an asset of the open mod",
+      "options": {"confirm": {}, "path": {}}
+    },
+    "GET /asset/variants": {
+      "does": "The variants an asset expands to",
+      "options": {"path": {}}
+    },
+    "GET /translations": {
+      "does": "The mod's translations and the missing ones",
+      "options": {"locale": {}, "missing_only": {}, "query": {}}
+    },
+    "POST /translations": {
+      "does": "Add or change translations",
+      "options": {"entries": {}, "key": {}, "locale": {}, "value": {}}
+    },
+    "GET /patch/preview": {
+      "does": "What a JSON patch would do, without doing it",
+      "options": {"path": {}}
+    },
+    "GET /creature/ai": {
+      "does": "A creature's AI tasks",
+      "options": {"path": {}}
+    },
+    "POST /creature/ai": {
+      "does": "Change a creature's AI tasks",
+      "options": {"action": {}, "index": {}, "path": {}, "props": {}, "task_code": {"also": ["taskCode"]},
+                  "to_index": {"also": ["toIndex"]}}
+    },
+    "GET /character/config": {
+      "does": "The mod's traits and character classes",
+      "options": {}
+    },
+    "POST /character/config": {
+      "does": "Change the mod's traits or character classes",
+      "options": {"action": {}, "code": {}, "entries": {}, "entry": {}, "path": {}, "target": {},
+                  "validate_traits": {"also": ["validateTraits"]}}
+    },
+    "POST /entity/respawn": {
+      "does": "Replace a loaded entity with a fresh one in the same place",
+      "options": {"code": {}, "id": {}, "spawn_if_none": {"also": ["spawnIfNone"]}}
+    },
+    "GET /character": {
+      "does": "The loaded classes and traits, and the player's class and stats",
+      "options": {}
+    },
+    "POST /character/class": {
+      "does": "Change the player's class",
+      "options": {"class": {"also": ["code"]}, "initialize_gear": {"also": ["initializeGear"]}}
+    },
+    "GET /shape": {
+      "does": "The parts of a shape",
+      "options": {"path": {}}
+    },
+    "POST /shape": {
+      "does": "Change the parts of a shape",
+      "options": {"action": {}, "element_path": {"also": ["elementPath"]}, "from": {}, "key": {}, "name": {}, "path": {}, "props": {},
+                  "texture": {}, "to": {}, "value": {}, "rotationOrigin": {}, "rotationX": {}, "rotationY": {}, "rotationZ": {}}
+    },
+    "POST /shape/open-model-creator": {
+      "does": "Open a shape in VS Model Creator",
+      "options": {"dry_run": {"also": ["dryRun"]}, "path": {}}
+    },
+    "GET /sounds": {
+      "does": "The sounds the game has loaded",
+      "options": {"domain": {}, "filter": {}, "limit": {}}
+    },
+    "POST /sound/play": {
+      "does": "Play a sound in the world",
+      "options": {"code": {"also": ["sound", "location"]}, "path": {}, "pitch": {}, "range": {}, "volume": {}, "x": {}, "y": {}, "z": {}}
+    },
+    "POST /particles/spawn": {
+      "does": "Spawn a burst of particles",
+      "optionsOf": "game POST /particles/spawn"
+    },
+    "GET /shaders": {
+      "does": "The compiled shader programs and any errors",
+      "options": {"domain": {}, "filter": {}}
+    },
+    "GET /preferences": {
+      "does": "The editor's preferences",
+      "options": {}
+    },
+    "POST /preferences": {
+      "does": "Change the editor's preferences",
+      "options": {"auto_generate_project_file": {"also": ["autoGenerateProjectFile"]}, "custom_arguments": {"also": ["customArguments"]},
+                  "custom_program": {"also": ["customProgram"]}, "debugger_path": {"also": ["debuggerPath"]}, "model_creator_arguments": {"also": ["modelCreatorArguments"]},
+                  "model_creator_path": {"also": ["modelCreatorPath"]}, "selected_ide": {"also": ["selectedIdeId"]}}
+    },
+    "POST /code/open": {
+      "does": "Open a file or the mod in the chosen code editor",
+      "options": {"column": {}, "dry_run": {"also": ["dryRun"]}, "file": {}, "line": {}}
+    },
+    "POST /code/project": {
+      "does": "Write the mod's project file",
+      "options": {}
+    },
+    "GET /code/templates": {
+      "does": "The C# class templates",
+      "options": {}
+    },
+    "POST /code/create": {
+      "does": "Create a C# class from a template",
+      "options": {"auto_register": {"also": ["autoRegister"]}, "class_name": {"also": ["className"]}, "code": {}, "folder": {},
+                  "namespace": {}, "overwrite": {}, "registration_code": {"also": ["registrationCode"]},
+                  "select_in_inspector": {"also": ["selectInInspector"]}, "template": {}}
+    },
+    "GET /code/debug": {
+      "does": "Whether a debugger is attached and can be",
+      "options": {}
+    },
+    "POST /code/debug/attach": {
+      "does": "Write the debugger's settings and attach it",
+      "options": {"add_debugger": {}, "dry_run": {"also": ["dryRun"]}}
+    },
+    "GET /problems": {
+      "does": "The Problems panel",
+      "options": {}
+    },
+    "GET /worldconfig": {
+      "does": "The mod's world options",
+      "options": {}
+    },
+    "POST /worldconfig": {
+      "does": "Add, change or remove a world option of the mod",
+      "options": {"action": {}, "attribute": {"also": ["spec"]}, "category": {}, "category_label": {"also": ["categoryLabel"]}, "code": {},
+                  "data_type": {"also": ["dataType"]}, "default": {}, "description": {}, "description_fr": {}, "display_name": {},
+                  "display_name_fr": {}, "label": {}, "label_fr": {}, "max": {}, "min": {}, "names": {},
+                  "on_customize_screen": {"also": ["onCustomizeScreen"]}, "only_during_world_create": {"also": ["onlyDuringWorldCreate"]},
+                  "option_labels": {"also": ["optionLabels"]}, "option_labels_fr": {"also": ["optionLabelsFr"]},
+                  "select_in_inspector": {"also": ["selectInInspector"]}, "step": {}, "values": {}}
+    },
+    "GET /world/gen": {
+      "does": "The live world generation: deposits, patches, structures, landforms",
+      "options": {"domain": {}, "filter": {}}
+    },
+    "POST /world/regen": {
+      "does": "Delete and regenerate chunks around a place",
+      "optionsOf": "game POST /world/regen"
+    },
+    "GET /world/scan": {
+      "does": "Count blocks and generated structures in loaded chunks",
+      "options": {"codes": {}, "cx": {}, "cz": {}, "radius": {}, "structure_filter": {}}
+    },
+    "POST /world/scan": {
+      "does": "Count blocks and generated structures in loaded chunks",
+      "reads": true,
+      "optionsOf": "game POST /world/scan"
+    },
+    "GET /world/settings": {
+      "does": "The world's settings on the server and the client",
+      "options": {"filter": {}, "mod": {}}
+    },
+    "POST /world/settings": {
+      "does": "Change world settings",
+      "optionsOf": "game POST /world/settings"
+    },
+    "GET /world/environment": {
+      "does": "The time, season and weather",
+      "options": {}
+    },
+    "POST /world/environment": {
+      "does": "Change the time, season or weather",
+      "optionsOf": "game POST /world/environment"
+    },
+    "GET /manifest": {
+      "does": "The mod's modinfo.json",
+      "options": {}
+    },
+    "POST /manifest": {
+      "does": "Change the mod's modinfo.json",
+      "options": {"action": {}, "authors": {}, "bump": {}, "code": {}, "contributors": {}, "dependencies": {},
+                  "dependency_modid": {"also": ["dependencyModId"]}, "dependency_version": {"also": ["dependencyVersion"]},
+                  "description": {}, "icon_path": {"also": ["iconPath"]}, "modid": {}, "name": {},
+                  "network_version": {"also": ["networkVersion"]}, "prerelease_label": {"also": ["prereleaseLabel"]},
+                  "required_on_client": {"also": ["requiredOnClient"]}, "required_on_server": {"also": ["requiredOnServer"]},
+                  "select_in_inspector": {"also": ["selectInInspector"]}, "set_dependency": {}, "side": {}, "type": {}, "version": {},
+                  "website": {}}
+    },
+    "GET /ship/preflight": {
+      "does": "What still stops the open mod from being released",
+      "options": {}
+    },
+    "POST /ship/preflight": {
+      "does": "What still stops a mod from being released",
+      "reads": true,
+      "options": {"mod": {}}
+    },
+    "GET /ship/packages": {
+      "does": "The packages under run/packages",
+      "options": {"mod_id": {"also": ["modId"]}}
+    },
+    "POST /ship/verify": {
+      "does": "Check a package and start it on the game's own server",
+      "options": {"archive": {}, "peer_archives": {"also": ["peerArchives"]}, "strict_warnings": {"also": ["strictWarnings"]},
+                  "timeout_seconds": {"also": ["timeoutSeconds"]}}
+    },
+    "POST /ship/release-bundle": {
+      "does": "Write the release files for a package",
+      "options": {"archive": {}, "changelog": {}, "draft": {}, "game_versions": {"also": ["gameVersions"]},
+                  "github_repo": {"also": ["repo"]}, "prerelease": {}, "tag": {}, "title": {}}
+    },
+    "POST /ship/publish": {
+      "does": "Prepare a release, and publish it when confirmed",
+      "options": {"archive": {}, "changelog": {}, "confirm": {}, "draft": {}, "dry_run": {"also": ["dryRun"]},
+                  "game_versions": {"also": ["gameVersions"]}, "prerelease": {}, "repo": {"also": ["github_repo"]}, "tag": {},
+                  "target": {}, "title": {}}
+    },
+    "GET /mcp/state": {
+      "does": "The connection for agents and who is connected",
+      "options": {}
+    },
+    "POST /mcp/plugin": {
+      "does": "Turn the connection for agents on or off, or change it",
+      "userOnly": true,
+      "options": {"enabled": {"also": ["pluginEnabled"]}, "port": {}, "start_on_launch": {"also": ["startOnLaunch"]}, "defaultScopes": {},
+                  "expiryDays": {}}
+    },
+    "GET /mcp/pending": {
+      "does": "Agents waiting for approval",
+      "options": {}
+    },
+    "POST /mcp/approve": {
+      "does": "Approve an agent",
+      "userOnly": true,
+      "options": {"id": {}, "scopes": {"also": ["scope"]}, "verification_code": {"also": ["verificationCode"]}, "expiryDays": {}}
+    },
+    "POST /mcp/deny": {
+      "does": "Refuse an agent",
+      "userOnly": true,
+      "options": {"id": {}, "reason": {}, "verification_code": {"also": ["verificationCode"]}}
+    },
+    "POST /mcp/revoke": {
+      "does": "End an agent's access",
+      "userOnly": true,
+      "options": {"agent_id": {"also": ["agentId"]}, "client_id": {"also": ["clientId"]}}
+    },
+    "GET /mcp/activity": {
+      "does": "The latest calls agents made",
+      "options": {
+        "max": {"help": "How many calls"}
+      }
+    },
+    "POST /ui": {
+      "does": "Drive the editor's own controls",
+      "options": {"action": {}, "async": {}, "contains_text": {}, "control_type": {}, "id": {}, "name": {}, "parent_id": {},
+                  "parent_name": {}, "value": {}, "window": {}}
+    },
+    "GET /viewport": {
+      "does": "The viewport mode and the camera",
+      "options": {}
+    },
+    "POST /viewport": {
+      "does": "Change the viewport mode, the camera, or where the player stands",
+      "optionsOf": "game POST /viewport"
+    },
+    "GET /debug/overlay": {
+      "does": "Which debug shapes are drawn",
+      "options": {}
+    },
+    "POST /debug/overlay": {
+      "does": "Choose which debug shapes are drawn",
+      "optionsOf": "game POST /debug/overlay"
+    },
+    "POST /compile": {
+      "does": "Apply the pending code and content of one mod, or of all of them",
+      "options": {"mod": {}}
+    },
+    "POST /popout": {
+      "does": "Move the game to its own window, or back",
+      "options": {"out": {}}
+    }
+  }
+}

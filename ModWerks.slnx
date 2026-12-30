@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LiveCore/LiveCore.csproj" />
+  </Folder>
+  <Folder Name="/src/Checks/">
+    <Project Path="src/Checks/VsLive.Checks.csproj" />
+  </Folder>
+  <Folder Name="/src/Authoring/">
+    <Project Path="src/Authoring/VsLive.Authoring.csproj" />
+  </Folder>
+  <Folder Name="/src/Engine/">
+    <Project Path="src/Engine/VsLive.Engine.csproj" />
+  </Folder>
+  <Folder Name="/src/Editor/">
+    <Project Path="src/Editor/VsLive.Editor.csproj" />
+  </Folder>
+  <Folder Name="/src/Mcp/">
+    <Project Path="src/Mcp/VsLive.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/src/McpCore/">
+    <Project Path="src/McpCore/VsLive.McpCore.csproj" />
+  </Folder>
+</Solution>

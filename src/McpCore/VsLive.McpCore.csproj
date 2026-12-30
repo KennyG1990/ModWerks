@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared MCP tool definitions, permission scopes, and mod checks used by both
+       the Editor's built-in MCP server and the VsLive.Mcp stdio bridge/fallback. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VsLive.Mcp</RootNamespace>
+    <AssemblyName>VsLive.McpCore</AssemblyName>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\bin\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Checks\VsLive.Checks.csproj" />
+  </ItemGroup>
+
+</Project>

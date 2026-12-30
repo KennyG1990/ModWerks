@@ -1,0 +1,15 @@
+{
+	code: "liveblock",
+	class: "livespike.LiveBlock",
+	entityClass: "livespike.LiveBlockEntity",
+	shape: { base: "game:block/basic/cube" },
+	drawtype: "Cube",
+	blockmaterial: "Metal",
+	creativeinventory: { "general": [ "*" ] },
+	resistance: 1,
+	lightAbsorption: 0,
+	lightHsv: [ 7, 5, 18 ],
+	textures: {
+		all: { base: "game:block/metal/sheet/brass1" }
+	}
+}

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- vs-live live core: loaded into the real Vintage Story process as a .NET startup hook,
+       before the engine's Main runs. References the game's own copies of the engine,
+       Harmony and Roslyn; none of them are copied into our output. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <!-- A misplaced API route made a handler unreachable in a partial commit. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS0162</WarningsAsErrors>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(APPDATA)\Vintagestory</VintageStoryDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\bin\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Checks\ModDoctor.cs" Link="Checks\ModDoctor.cs" />
+    <Compile Include="..\Checks\TestWorld.cs" Link="Checks\TestWorld.cs" />
+    <Compile Include="..\Checks\WorldCheckpoint.cs" Link="Checks\WorldCheckpoint.cs" />
+    <Compile Include="..\Checks\MovedMods.cs" Link="Checks\MovedMods.cs" />
+    <Compile Include="..\Checks\CrashLog.cs" Link="Checks\CrashLog.cs" />
+    <Compile Include="..\Checks\LoopbackAddress.cs" Link="Checks\LoopbackAddress.cs" />
+    <Compile Include="..\Checks\FileHolders.cs" Link="Checks\FileHolders.cs" />
+    <Compile Include="..\Checks\ApiSecret.cs" Link="Checks\ApiSecret.cs" />
+    <Compile Include="..\Checks\Commands.cs" Link="Checks\Commands.cs" />
+    <EmbeddedResource Include="..\Checks\Commands.json" LogicalName="Commands.json" />
+    <Compile Include="..\Checks\EngineMembers.cs" Link="Checks\EngineMembers.cs" />
+    <Compile Include="..\Checks\EngineAccess.cs" Link="Checks\EngineAccess.cs" />
+    <EmbeddedResource Include="..\Checks\EngineMembers.json" LogicalName="EngineMembers.json" />
+    <Using Include="VsLive.Checks.EngineAccess" Alias="EngineAccess" />
+    <Reference Include="VintagestoryAPI"><HintPath>$(VintageStoryDir)\VintagestoryAPI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VintagestoryLib"><HintPath>$(VintageStoryDir)\VintagestoryLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Data.Sqlite"><HintPath>$(VintageStoryDir)\Lib\Microsoft.Data.Sqlite.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VintageStoryDir)\Lib\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(VintageStoryDir)\Lib\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(VintageStoryDir)\Lib\Microsoft.CodeAnalysis.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Graphics"><HintPath>$(VintageStoryDir)\Lib\OpenTK.Graphics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SkiaSharp"><HintPath>$(VintageStoryDir)\Lib\SkiaSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(VintageStoryDir)\Lib\Microsoft.CodeAnalysis.CSharp.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

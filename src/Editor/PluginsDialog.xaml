@@ -1,0 +1,148 @@
+<Window x:Class="VsLive.Editor.PluginsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Plugins &amp; Agent Connection"
+        Width="780" Height="640" MinWidth="680" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+      <TextBlock Text="EDITOR PLUGINS" Foreground="{StaticResource Dim}" FontSize="11" FontWeight="SemiBold"/>
+      <TextBlock Text="Enable or configure built-in editor plugins and AI agent access." Foreground="{StaticResource Dim}" FontSize="12" Margin="0,2,0,0"/>
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="260"/>
+        <ColumnDefinition Width="12"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- Plugin List -->
+      <Border Grid.Column="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="10">
+        <StackPanel>
+          <TextBlock Text="INSTALLED PLUGINS" Foreground="{StaticResource Dim}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+          <Border Background="#232529" BorderBrush="{StaticResource Accent}" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,4">
+                <CheckBox x:Name="McpPluginEnabledBox" AutomationProperties.AutomationId="PluginMcpEnabledBox"
+                          DockPanel.Dock="Right" VerticalAlignment="Center" Checked="SettingsChanged" Unchecked="SettingsChanged"/>
+                <TextBlock Text="Agent Connection (MCP)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock x:Name="PluginStatusPill" Text="Running" Foreground="{StaticResource Good}" FontSize="11" Margin="0,0,0,4"/>
+              <TextBlock Text="Built-in OAuth 2.1 Streamable HTTP MCP server for Claude Code, Codex, and Gemini."
+                         Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <Border Background="#232529" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="10">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,4">
+                <TextBlock DockPanel.Dock="Right" Text="Always On" Foreground="{StaticResource Dim}" FontSize="11" VerticalAlignment="Center"/>
+                <TextBlock Text="Live Core &amp; Content" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Text="Roslyn hot-reload, Mod Doctor checks, asset inspector, and isolated stock packaging."
+                         Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Settings, Copy-Ready Setup, Connected Agents -->
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="AGENT CONNECTION SETTINGS" Foreground="{StaticResource Dim}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+              <CheckBox x:Name="StartOnLaunchBox" Content="Start MCP server when editor opens (recommended)"
+                        Foreground="{StaticResource Text}" Margin="0,0,0,8"/>
+
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="170"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Port (0 = auto):" VerticalAlignment="Center" Margin="0,4"/>
+                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,4">
+                  <TextBox x:Name="PortBox" Width="90" AutomationProperties.AutomationId="PluginMcpPortBox" TextChanged="PortBox_TextChanged"/>
+                  <TextBlock x:Name="EffectiveUrlText" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="10,0,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Approval expiry (days):" VerticalAlignment="Center" Margin="0,4"/>
+                <TextBox x:Name="ExpiryDaysBox" Grid.Row="1" Grid.Column="1" Width="90" HorizontalAlignment="Left" Margin="0,4"/>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Default permissions:" VerticalAlignment="Top" Margin="0,6"/>
+                <WrapPanel Grid.Row="2" Grid.Column="1" Margin="0,4">
+                  <CheckBox x:Name="DefWatchBox" Content="Watch" Foreground="{StaticResource Text}" Margin="0,0,12,0"/>
+                  <CheckBox x:Name="DefPlayBox" Content="Play" Foreground="{StaticResource Text}" Margin="0,0,12,0"/>
+                  <CheckBox x:Name="DefEditBox" Content="Edit" Foreground="{StaticResource Text}" Margin="0,0,12,0"/>
+                  <CheckBox x:Name="DefControlBox" Content="Control" Foreground="{StaticResource Text}"/>
+                </WrapPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="CONNECT AN AGENT APP (127.0.0.1 ONLY)" Foreground="{StaticResource Dim}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+              <TextBlock Text="Claude Code CLI" FontSize="11" Foreground="{StaticResource Dim}"/>
+              <DockPanel Margin="0,2,0,8">
+                <Button DockPanel.Dock="Right" Content="Copy" Padding="8,2" Click="CopyClaude_Click"/>
+                <TextBox x:Name="ClaudeSetupBox" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+              </DockPanel>
+
+              <TextBlock Text="OpenAI Codex (~/.codex/config.toml)" FontSize="11" Foreground="{StaticResource Dim}"/>
+              <DockPanel Margin="0,2,0,8">
+                <Button DockPanel.Dock="Right" Content="Copy" Padding="8,2" VerticalAlignment="Top" Click="CopyCodex_Click"/>
+                <TextBox x:Name="CodexSetupBox" IsReadOnly="True" AcceptsReturn="True" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+              </DockPanel>
+
+              <TextBlock Text="Gemini / MCP JSON" FontSize="11" Foreground="{StaticResource Dim}"/>
+              <DockPanel Margin="0,2,0,8">
+                <Button DockPanel.Dock="Right" Content="Copy" Padding="8,2" VerticalAlignment="Top" Click="CopyGemini_Click"/>
+                <TextBox x:Name="GeminiSetupBox" IsReadOnly="True" AcceptsReturn="True" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+              </DockPanel>
+
+              <TextBlock Text="Stdio bridge fallback (non-OAuth clients)" FontSize="11" Foreground="{StaticResource Dim}"/>
+              <DockPanel Margin="0,2,0,0">
+                <Button DockPanel.Dock="Right" Content="Copy" Padding="8,2" Click="CopyBridge_Click"/>
+                <TextBox x:Name="BridgeSetupBox" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="12">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="CONNECTED AGENTS" Foreground="{StaticResource Dim}" FontSize="11" FontWeight="SemiBold"/>
+                <TextBlock x:Name="AgentsCountText" DockPanel.Dock="Right" Foreground="{StaticResource Dim}" FontSize="11" HorizontalAlignment="Right"/>
+              </DockPanel>
+              <StackPanel x:Name="DialogAgentsList"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <DockPanel Grid.Row="2" Margin="0,12,0,0" LastChildFill="False">
+      <TextBlock x:Name="DialogNoticeText" Foreground="{StaticResource Bad}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <Button Content="Close" DockPanel.Dock="Right" IsCancel="True" MinWidth="80"/>
+      <Button Content="Save &amp; Apply" DockPanel.Dock="Right" Click="SaveApply_Click" Background="#2F6B3A" MinWidth="110"/>
+    </DockPanel>
+  </Grid>
+</Window>

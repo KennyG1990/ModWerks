@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Making and changing mod files: assets, variants, recipes, creatures, media, worlds, code and releases. No window
+       code: it targets plain .NET, so a window class cannot be used here by accident. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VsLive.Authoring</RootNamespace>
+    <AssemblyName>VsLive.Authoring</AssemblyName>
+    <!-- Finding installed editors reads the Windows registry. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\bin\</OutputPath>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(APPDATA)\Vintagestory</VintageStoryDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VsLive.Editor" />
+    <InternalsVisibleTo Include="AuthoringUnit" />
+    <ProjectReference Include="..\Checks\VsLive.Checks.csproj" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VintageStoryDir)\Lib\Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+
+</Project>

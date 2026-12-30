@@ -1,0 +1,30 @@
+{
+	code: "livecritter",
+	class: "livespike.LiveCritter",
+	weight: 0.3,
+	collisionBoxSize: { x: 0.3, y: 0.2 },
+	selectionBoxSize: { x: 0.6, y: 0.4 },
+	deadHitboxSize: { x: 0.6, y: 0.4 },
+	eyeHeight: 0.15,
+	drops: [],
+	client: {
+		renderer: "Shape",
+		shape: { base: "game:entity/animal/invertebrate/grub" },
+		texture: { base: "game:entity/animal/invertebrate/grub" },
+		behaviors: [
+			{ code: "repulseagents" },
+			{ code: "controlledphysics", stepHeight: 1.1251 },
+			{ code: "interpolateposition" }
+		],
+		animations: [
+			{ code: "idle", animation: "idle", blendMode: "AddAverage", easeOutSpeed: 4, triggeredBy: { defaultAnim: true } }
+		]
+	},
+	server: {
+		behaviors: [
+			{ code: "repulseagents" },
+			{ code: "controlledphysics", stepHeight: 1.1251 },
+			{ code: "health", currenthealth: 2, maxhealth: 2 }
+		]
+	}
+}

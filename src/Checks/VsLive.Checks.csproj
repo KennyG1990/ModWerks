@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the editor, the MCP bridge and the authoring library all check mods and commands with. The live core
+       compiles these files into itself instead, so the game loads one file of ours and no more. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VsLive.Checks</RootNamespace>
+    <AssemblyName>VsLive.Checks</AssemblyName>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\bin\</OutputPath>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(APPDATA)\Vintagestory</VintageStoryDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Needs Harmony, which only the live core has. -->
+    <Compile Remove="EngineAccess.cs" />
+    <EmbeddedResource Include="Commands.json" LogicalName="Commands.json" />
+    <EmbeddedResource Include="EngineMembers.json" LogicalName="EngineMembers.json" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VintageStoryDir)\Lib\Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+
+</Project>

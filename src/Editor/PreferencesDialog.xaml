@@ -1,0 +1,58 @@
+<Window x:Class="VsLive.Editor.PreferencesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Editor Preferences" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}"
+        Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13">
+  <StackPanel Margin="16">
+    <TextBlock Text="Editor Preferences — Code Editor" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+    <TextBlock Text="Code editor (used for Open mod, file tree double-click, and problem jump)" Foreground="{StaticResource Dim}" FontSize="11"/>
+    <ComboBox x:Name="IdeCombo" AutomationProperties.AutomationId="IdeCombo" SelectionChanged="IdeCombo_SelectionChanged"
+              Margin="0,3,0,6" Foreground="#17191C"/>
+    <TextBlock x:Name="IdePathText" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+    <StackPanel x:Name="CustomPanel" Visibility="Collapsed" Margin="0,0,0,8">
+      <TextBlock Text="Custom program path" Foreground="{StaticResource Dim}" FontSize="11"/>
+      <DockPanel Margin="0,3,0,8">
+        <Button DockPanel.Dock="Right" Content="Browse…" Click="BrowseProgram_Click" Margin="6,0,0,0" Padding="10,4"/>
+        <TextBox x:Name="CustomProgramBox" AutomationProperties.AutomationId="CustomProgramBox"/>
+      </DockPanel>
+      <TextBlock Text="Argument pattern ({folder}, {file}, {line}, {column}, {project})" Foreground="{StaticResource Dim}" FontSize="11"/>
+      <TextBox x:Name="CustomArgsBox" AutomationProperties.AutomationId="CustomArgsBox" Margin="0,3,0,0"/>
+    </StackPanel>
+
+    <CheckBox x:Name="AutoCsprojBox" AutomationProperties.AutomationId="AutoCsprojBox"
+              Content="Generate &lt;ModName&gt;.csproj for IDE completion and go-to-definition"
+              Foreground="{StaticResource Text}" Margin="0,4,0,10"/>
+
+    <TextBlock Text="VS Model Creator (3D Shapes)" FontSize="13" FontWeight="SemiBold" Margin="0,2,0,4"/>
+    <TextBlock x:Name="ModelCreatorStatusText" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+    <TextBlock Text="Executable path (vsmc.exe or vsmc.jar, leave blank for auto-detect)" Foreground="{StaticResource Dim}" FontSize="11"/>
+    <DockPanel Margin="0,3,0,8">
+      <Button x:Name="BrowseModelCreatorButton" DockPanel.Dock="Right" Content="Browse…" Click="BrowseModelCreator_Click" Margin="6,0,0,0" Padding="10,4"/>
+      <TextBox x:Name="ModelCreatorPathBox" AutomationProperties.AutomationId="ModelCreatorPathBox"/>
+    </DockPanel>
+    <TextBlock Text="Argument pattern ({file}, {folder})" Foreground="{StaticResource Dim}" FontSize="11"/>
+    <TextBox x:Name="ModelCreatorArgsBox" AutomationProperties.AutomationId="ModelCreatorArgsBox" Margin="0,3,0,8"/>
+
+    <TextBlock Text="Debugger for Windsurf, Cursor and Antigravity" FontSize="13" FontWeight="SemiBold" Margin="0,2,0,4"/>
+    <TextBlock Text="Microsoft's debugger works only in VS Code and Visual Studio. The others use netcoredbg, which is free: github.com/Samsung/netcoredbg/releases. Leave blank to look for it on the PATH." Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap"/>
+    <DockPanel Margin="0,3,0,8">
+      <Button x:Name="BrowseDebuggerButton" DockPanel.Dock="Right" Content="Browse…" Click="BrowseDebugger_Click" Margin="6,0,0,0" Padding="10,4"/>
+      <TextBox x:Name="DebuggerPathBox" AutomationProperties.AutomationId="DebuggerPathBox"/>
+    </DockPanel>
+
+    <TextBlock x:Name="PrefErrorText" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+
+    <DockPanel Margin="0,8,0,0">
+      <Button x:Name="TestButton" DockPanel.Dock="Left" Content="Test" Click="Test_Click"
+              AutomationProperties.AutomationId="TestIdeButton" Margin="0,0,6,0" Padding="12,5"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="Cancel" IsCancel="True" Padding="14,5"/>
+        <Button x:Name="SaveButton" Content="Save" Click="Save_Click" AutomationProperties.AutomationId="SavePrefsButton"
+                Background="#2F6B3A" Margin="0" Padding="16,5"/>
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</Window>

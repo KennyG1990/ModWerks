@@ -2,7 +2,9 @@
 
 ![ModWerks: live mod editor, hot reload, 3D tools](banner.jpg)
 
-**Change your Vintage Story mod, press save, and see it in the game half a second later.**
+**Make Vintage Story mods while you play them. Change something, press save, and it changes in the world in front of you.**
+
+[**Watch it work** (67 seconds)](https://www.youtube.com/watch?v=wF5UWnnfBYE)
 
 Making a mod for [Vintage Story](https://www.vintagestory.at) means closing the game, starting it, loading the world and
 walking back to where you were, for most changes. Not any more: here the real game runs inside the editor. Change code,
@@ -12,10 +14,8 @@ blocks, items, creatures, recipes, textures or sounds, and the running game has 
 
 ## Get it
 
-**The first download is on its way.** It comes here as soon as it has passed every test.
-
 1. Go to [Releases](../../releases), download the file whose name begins with `ModWerks-` and ends with `win-x64.zip`, and unpack it
-   into a folder of its own. ("Source code" there is added by GitHub and holds only this page.)
+   into a folder of its own. ("Source code" there is for those who want to build it.)
 2. Double-click **Start ModWerks**, then press **Play**.
 
 It needs Windows 10 or 11, and Vintage Story 1.22.7 or 1.22.8, started once so that you are signed in. Everything else is in the
@@ -29,7 +29,7 @@ unpacked folder. The guides in the ZIP have more on that, on updating and on rem
 
 ## What it does
 
-- **C# while you play.** Most changes apply in about half a second, and the game goes on where it was. Bigger ones rebuild
+- **C# while you play.** Most changes are in the running game after about a second, and it goes on where it was. Bigger ones rebuild
   the mod in the same world.
 - **Everything else, too:** blocks, items, recipes, creatures, textures, models, sounds, patches and the landscape.
 - **Your 3D models in the game.** An `.obj` becomes a block or an item. A creature that comes without a walk gets one, made
@@ -47,11 +47,29 @@ unpacked folder. The guides in the ZIP have more on that, on updating and on rem
 The guides are in the ZIP. Open `README.md` there: it leads to playing, changing a mod while the game runs, models from files,
 breakpoints, agents, and what to do when something does not work.
 
+## The source
+
+You run a program from somebody you do not know, so look at what it does: all of its source is here, the same that the
+download was built from. Only the numbers of our own to-do list are left out of the comments.
+
+To build it yourself, you need the .NET 10 SDK and Vintage Story. In this folder, run `dotnet build ModWerks.slnx`, then start
+`bin\VsLive.Editor.exe`.
+
+| Folder | What is in it |
+|---|---|
+| `src/Editor` | The window of the editor |
+| `src/Authoring` | What it knows about the files of a mod |
+| `src/Engine` | Starts the game that you have installed, inside the editor |
+| `src/LiveCore` | Brings your changes into the running game, and answers the editor and agents on your own computer only |
+| `src/Checks` | The usual mistakes, and the parts of the game that ModWerks touches |
+| `src/Mcp`, `src/McpCore` | The way in for AI agents, with the rights you give them |
+| `samples/LiveSpike` | The sample mod |
+
 ## Whose it is
 
 Made by [KennyG1990](https://github.com/KennyG1990), with AI agents. **It is free to use**, also for mods that you sell, and the
-mods you make with it are yours alone. You may pass on the ZIP as it is. The source is not public: this page is for the
-downloads and what is new in them. Please do not take the program apart or present it as your own. [The terms](LICENSE)
+mods you make with it are yours alone. You may read the source, check it, and build it for yourself, and
+you may pass on the ZIP as it is. Please do not sell it or present it as your own. [The terms](LICENSE)
 
 Vintage Story belongs to Anego Studios, who had no part in this. Nothing of the game is in here: ModWerks uses the one you
 have installed.

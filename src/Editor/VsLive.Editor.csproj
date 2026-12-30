@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The vs-live editor: a desktop shell that runs Vintage Story with the live core and embeds
+       the game window as its viewport. Builds into the repo's bin folder next to LiveCore.dll. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VsLive.Editor</RootNamespace>
+    <AssemblyName>VsLive.Editor</AssemblyName>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\bin\</OutputPath>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <!-- The Mod Doctor and crash reader, shared with the MCP server (src/Checks). Newtonsoft reads the game's relaxed JSON. -->
+  <PropertyGroup>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(APPDATA)\Vintagestory</VintageStoryDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Dirkster.AvalonDock" Version="[5.1.0]" />
+    <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" Version="[5.1.0]" />
+    <ProjectReference Include="..\McpCore\VsLive.McpCore.csproj" />
+    <ProjectReference Include="..\Authoring\VsLive.Authoring.csproj" />
+    <Using Include="VsLive.Authoring" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VintageStoryDir)\Lib\Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+
+</Project>

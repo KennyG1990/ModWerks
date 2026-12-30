@@ -1,0 +1,366 @@
+[
+  {
+    "feature": "Live code",
+    "core": true,
+    "files": ["EnginePatches.cs", "GameAccess.cs"],
+    "members": {
+      "Vintagestory.API.Client.GuiElementItemSlotGridBase": ["OnSlotNotified(*)", "inventory"],
+      "Vintagestory.Client.ClientProgram": ["screenManager"],
+      "Vintagestory.Client.GuiScreenRunningGame": ["ExitOrRedirect(*)"],
+      "Vintagestory.Client.NoObf.ClientMain": ["api"],
+      "Vintagestory.Client.NoObf.ClientPlatformAbstract": ["IsServerRunning", "WindowExit(*)"],
+      "Vintagestory.Client.ScreenManager": ["CurrentScreen", "EnqueueMainThreadTask(Action)", "Platform"],
+      "Vintagestory.Common.ModAssemblyLoader": ["LoadFrom(*)"],
+      "Vintagestory.Common.ModLoader": ["LoadModInfos(*)", "LoadMods(*)"],
+      "Vintagestory.Server.ServerMain": ["api"]
+    }
+  },
+  {
+    "feature": "Opening mods and worlds",
+    "core": true,
+    "files": ["ModHost.cs"],
+    "members": {
+      "GuiScreen": ["ReloadWorld(*)"],
+      "Vintagestory.API.Config.GamePaths": ["ModConfig"],
+      "Vintagestory.Client.ClientProgram": ["screenManager"],
+      "Vintagestory.Client.ClientProgramArgs": ["AddModPath"],
+      "Vintagestory.Client.GuiScreenRunningGame": ["ExitOrRedirect(*)", "serverargs"],
+      "Vintagestory.Client.ScreenManager": ["ConnectToSingleplayer(*)", "CurrentScreen", "EnqueueMainThreadTask(Action)", "ParsedArgs", "StartGame(*)", "StartMainMenu(*)"],
+      "Vintagestory.Common.StartServerArgs": ["SaveFileLocation", "WorldName"],
+      "Vintagestory.Server.ServerMain": ["SaveGameData", "progArgs"],
+      "Vintagestory.Server.ServerProgramArgs": ["AddModPath"],
+      "Vintagestory.Server.ServerSystem": ["server"],
+      "Vintagestory.Server.ServerSystemModHandler": ["OnLoadAssets(*)"]
+    }
+  },
+  {
+    "feature": "Rebuilding a mod",
+    "core": true,
+    "files": ["BedPassenger.cs", "LiveEntities.cs", "ModSwap.cs"],
+    "members": {
+      "Vintagestory.API.Client.GuiComposer": ["interactiveElements", "staticElements"],
+      "Vintagestory.API.Common.Entities.EntityProperties": ["PopulateDrops(*)"],
+      "Vintagestory.Client.NoObf.ClientEventAPI": ["itemStackRenderersByTarget"],
+      "Vintagestory.Client.NoObf.ClientMain": ["asyncParticleSpawners", "asyncParticleSpawnersLock", "entityCodesCached", "entityTypesCached"],
+      "Vintagestory.Client.NoObf.ClientWorldMap": ["GetClientChunk(long)"],
+      "Vintagestory.Client.NoObf.EntityTextureAtlasManager": ["CollectTextures(*)"],
+      "Vintagestory.Client.NoObf.GuiManager": ["prevMousedOverDialog"],
+      "Vintagestory.Client.NoObf.NetworkAPI": ["clientchannels", "clientchannelsUdp", "serverChannelsReceived"],
+      "Vintagestory.Client.NoObf.RenderHandler": ["Renderer"],
+      "Vintagestory.Client.NoObf.ShaderRegistry": ["shaderIdsByName", "shaderPrograms"],
+      "Vintagestory.Common.ChatCommandApi": ["ichatCommands"],
+      "Vintagestory.Common.ClassRegistryAPI": ["registry"],
+      "Vintagestory.Common.EventManager": ["DelayedCallbacksBlock", "DelayedCallbacksEntity", "GameTickListenersBlock", "GameTickListenersEntity", "SingleDelayedCallbacksBlock"],
+      "Vintagestory.Common.ModLoader": ["enabledSystems"],
+      "Vintagestory.Common.NetworkChannelBase": ["messageTypes"],
+      "Vintagestory.Common.SettingsBaseNoObf": ["BoolSettings", "FloatSettings", "IntSettings", "StringListSettings", "StringSettings"],
+      "Vintagestory.Common.SettingsChangedWatcher`1": ["handler"],
+      "Vintagestory.Common.SettingsClass`1": ["Watchers"],
+      "Vintagestory.GameContent.AiTaskManager": ["AllTasks"],
+      "Vintagestory.GameContent.AiTaskRegistry": ["TaskCodes", "TaskTypes"],
+      "Vintagestory.GameContent.BlockEntityBed": ["MountedBy"],
+      "Vintagestory.GameContent.EntityBehaviorHealth": ["MarkDirty(*)"],
+      "Vintagestory.GameContent.EntityBehaviorTaskAI": ["TaskManager"],
+      "Vintagestory.Server.NetworkAPI": ["channels", "channelsUdp"],
+      "Vintagestory.Server.ServerEventManager": ["OnGameWorldBeingSaved"],
+      "Vintagestory.Server.ServerMain": ["Systems", "entityCodesCached", "entityTypesCached"],
+      "Vintagestory.Server.ServerSystemEntitySpawner": ["entityTypesByCode", "readyToSpawn"],
+      "Vintagestory.ServerMods.NoObf.EntityType": ["CreateProperties(*)"]
+    }
+  },
+  {
+    "feature": "Joining a mod to an open world",
+    "core": false,
+    "files": ["ModJoin.cs", "HeldTimers.cs"],
+    "members": {
+      "Vintagestory.Client.NoObf.ClientEventAPI": ["BlockTexturesLoaded", "LevelFinalize", "PlayerEntitySpawn", "PlayerJoin"],
+      "Vintagestory.Client.NoObf.NetworkAPI": ["HandleChannelsPacket(*)", "HandleCustomPacket(*)", "HandleCustomUdpPacket(*)", "earlyPackets", "earlyUdpPackets", "serverChannelsReceived"],
+      "Vintagestory.Common.EventManager": ["DelayedCallbacksBlock", "DelayedCallbacksEntity", "GameTickListenersBlock", "GameTickListenersEntity", "SingleDelayedCallbacksBlock", "TriggerGameTick(*)", "TriggerGameTickDebug(*)"],
+      "Vintagestory.Common.ModLoader": ["TryRunModPhase(*)", "enabledSystems", "loadedMods"],
+      "Vintagestory.Server.ChunkServerThread": ["loadsavegame"],
+      "Vintagestory.Server.ServerEventManager": ["AssetsFinalizer", "OnPlayerJoin", "OnPlayerNowPlaying", "OnPlayerReady", "OnSaveGameLoaded"],
+      "Vintagestory.Server.ServerMain": ["chunkThread"]
+    }
+  },
+  {
+    "feature": "Undoing a failed join",
+    "core": false,
+    "files": ["JoinRecovery.cs"],
+    "members": {
+      "Vintagestory.API.Config.TranslationService": ["preLoadModPaths"],
+      "Vintagestory.Common.ModLoader": ["enabledSystems"],
+      "Vintagestory.Server.ChunkServerThread": ["gameDatabase"],
+      "Vintagestory.Server.ServerMain": ["Systems", "chunkThread"],
+      "Vintagestory.Server.ServerSystemAutoSaveGame": ["doAutoSave(*)"]
+    }
+  },
+  {
+    "feature": "Live content",
+    "core": false,
+    "files": ["LiveContent.cs", "LiveContentClient.cs"],
+    "members": {
+      "Vintagestory.API.Common.CollectibleObject": ["api"],
+      "Vintagestory.API.Common.Mod": ["WorldConfig"],
+      "Vintagestory.API.Datastructures.OrderedDictionary`2": ["IndexOfKey(*)"],
+      "Vintagestory.Client.ClientProgram": ["screenManager"],
+      "Vintagestory.Client.NoObf.BlockTextureAtlasManager": ["CollectTextures(*)"],
+      "Vintagestory.Client.NoObf.ChunkTesselator": ["blocksFast", "isLiquidBlock", "isPartiallyTransparent"],
+      "Vintagestory.Client.NoObf.ClientMain": ["SoundConfig", "clientSystems"],
+      "Vintagestory.Client.NoObf.ClientSystem": ["game"],
+      "Vintagestory.Client.NoObf.ClientWorldMap": ["chunks", "chunksLock"],
+      "Vintagestory.Client.NoObf.GuiDialogCharacter": ["ComposeGuis(*)"],
+      "Vintagestory.Client.NoObf.ItemTextureAtlasManager": ["CollectTextures(*)"],
+      "Vintagestory.Client.NoObf.ShaderRegistry": ["includes", "shaderPrograms"],
+      "Vintagestory.Client.NoObf.ShapeTesselatorManager": ["LoadShapes(*)", "TesselateBlock(*)"],
+      "Vintagestory.Client.NoObf.SystemChunkVisibilityCalc": ["blocksFast"],
+      "Vintagestory.Client.NoObf.SystemClientTickingBlocks": ["shouldStartScanning", "shouldStartScanningLock"],
+      "Vintagestory.Client.NoObf.SystemPlayerSounds": ["OnAmbientSoundScan(*)", "ambientSounds"],
+      "Vintagestory.Client.NoObf.SystemRenderDecals": ["decalModeldatas"],
+      "Vintagestory.Client.NoObf.TextureAtlasManager": ["runtimeUpdateTexture(*)", "textureNamesDict"],
+      "Vintagestory.Client.ScreenManager": ["verifiedMods"],
+      "Vintagestory.Common.AssetManager": ["assetsByCategory"],
+      "Vintagestory.Common.InventoryCraftingGrid": ["FindMatchingRecipe(*)"],
+      "Vintagestory.Common.InventoryPlayerCreative": ["UpdateFromWorld(*)"],
+      "Vintagestory.GameContent.CharacterClass": ["Code", "Gear", "Traits"],
+      "Vintagestory.GameContent.CharacterSystem": ["TraitsByCode", "applyTraitAttributes(*)", "charDlg", "characterClasses", "characterClassesByCode", "createCharDlg", "loadCharacterClasses(*)", "traits"],
+      "Vintagestory.GameContent.ChunkMapLayer": ["block2Color", "colorsByCode", "defaultMapColorCodes"],
+      "Vintagestory.GameContent.CollectibleBehaviorHandbookTextAndExtraInfo": [],
+      "Vintagestory.GameContent.EntityBehaviorContainer": ["Inventory"],
+      "Vintagestory.GameContent.GuiDialogCreateCharacter": ["ComposeGuis(*)", "currentClassIndex"],
+      "Vintagestory.GameContent.ModSystemBlockReinforcement": ["IsReinforcable(Block)"],
+      "Vintagestory.GameContent.ModSystemSnowballs": [],
+      "Vintagestory.GameContent.ModSystemSurvivalHandbook": [],
+      "Vintagestory.GameContent.Trait": ["Attributes"],
+      "Vintagestory.GameContent.WorldMapManager": ["MapLayers"],
+      "Vintagestory.Server.ServerMain": ["Systems"],
+      "Vintagestory.Server.ServerSystemBlockIdRemapper": ["LoadStoredBlockCodesById(*)", "StoreBlockCodesById(*)"],
+      "Vintagestory.Server.ServerSystemItemIdRemapper": ["LoadStoredItemCodesById(*)", "StoreItemCodesById(*)"],
+      "Vintagestory.ServerMods.NoObf.BlockType": ["CreateBlock(*)"],
+      "Vintagestory.ServerMods.NoObf.ItemType": ["CreateItem(*)"],
+      "Vintagestory.ServerMods.NoObf.ModRegistryObjectTypeLoader": ["GatherVariantsAndPopulate(*)", "LoadWorldProperties(*)", "worldPropertiesVariants"],
+      "Vintagestory.ServerMods.NoObf.RegistryObjectType": ["Code", "CreateBasetype(*)", "Enabled"],
+      "Vintagestory.ServerMods.RecipeLoader": ["LoadRecipe(*)"]
+    }
+  },
+  {
+    "feature": "Live world generation",
+    "core": false,
+    "files": ["LiveContentWorldgen.cs"],
+    "members": {
+      "Vintagestory.API.Common.RockStrataConfig": [],
+      "Vintagestory.Server.ServerMain": ["chunkThread"],
+      "Vintagestory.Server.ServerThread": ["paused"],
+      "Vintagestory.ServerMods.BlockLayerConfig": [],
+      "Vintagestory.ServerMods.DepositGeneratorRegistry": ["Generators"],
+      "Vintagestory.ServerMods.DepositVariant": [],
+      "Vintagestory.ServerMods.ForestFloorSystem": ["SetBlockPatches(*)"],
+      "Vintagestory.ServerMods.GenBlockLayers": ["BlockLayersIds", "InitWorldGen(*)", "blockLayerConfig", "distort2dx", "distort2dz", "grassDensity", "grassHeight"],
+      "Vintagestory.ServerMods.GenDeposits": ["Deposits", "addHandbookAttributes", "chanceMultiplier", "depositRand", "depositShapeDistortNoise", "reloadWorldGen(*)", "verticalDistortBottom", "verticalDistortTop"],
+      "Vintagestory.ServerMods.GenRockStrataNew": ["ProvinceMapByRegion", "distort2dx", "distort2dz", "initWorldGen(*)", "regionMapSize", "strata", "strataNoises"],
+      "Vintagestory.ServerMods.GenStructures": ["LoadStructures(*)", "scfg", "shuffledStructures", "strucRand"],
+      "Vintagestory.ServerMods.GenTerra": ["LandformMapByRegion", "borderIndicesByCardinal", "columnResults", "distort2dx", "distort2dz", "geoUpheavalNoise", "initWorldGen(*)", "landforms", "layerFullyEmpty", "layerFullySolid", "noiseScale", "regionMapSize", "taperMap", "tempDataThreadLocal", "terrainGenOctaves", "terrainNoise", "terrainYThresholds"],
+      "Vintagestory.ServerMods.GenVegetationAndPatches": ["RockBlockIdsByType", "blockPatchMapGens", "bpc", "initWorldGen(*)", "rnd", "treeSupplier"],
+      "Vintagestory.ServerMods.NoObf.BlockPatch": [],
+      "Vintagestory.ServerMods.NoObf.LandformsWorldProperty": [],
+      "Vintagestory.ServerMods.NoiseLandforms": ["LoadLandforms(ICoreServerAPI)", "landforms"],
+      "Vintagestory.ServerMods.TreeGeneratorsUtil": ["forestFloorSystem"],
+      "Vintagestory.ServerMods.WgenTreeSupplier": ["treeGenerators"],
+      "Vintagestory.ServerMods.WorldGenStructuresConfig": []
+    }
+  },
+  {
+    "feature": "Live recipes",
+    "core": false,
+    "files": ["LiveRecipes.cs", "LiveRecipesStations.cs"],
+    "members": {
+      "Vintagestory.API.Common.RecipeRegistryGeneric`1": ["Recipes"],
+      "Vintagestory.GameContent.AlloyRecipe": ["Enabled", "Ingredients", "Matches(ItemStack[], bool)", "Output", "Resolve(IServerWorldAccessor, string)"],
+      "Vintagestory.GameContent.BarrelRecipe": ["Code", "Ingredients", "Matches(ItemSlot[], ref int)", "Output", "SealHours"],
+      "Vintagestory.GameContent.BarrelRecipeIngredient": ["ConsumeQuantity"],
+      "Vintagestory.GameContent.BlockCookingContainer": ["GetCookingStacks(*)"],
+      "Vintagestory.GameContent.BlockEntityAnvil": ["SelectedRecipeId", "returnOnCancelStack", "workItemStack"],
+      "Vintagestory.GameContent.BlockEntityBarrel": ["CurrentOutSize", "CurrentRecipe", "FindMatchingRecipe()", "Sealed", "currentMesh"],
+      "Vintagestory.GameContent.BlockEntityClayForm": ["RegenMeshForNextLayer(*)", "baseMaterial", "selectedRecipe", "selectedRecipeId", "workItemStack"],
+      "Vintagestory.GameContent.BlockEntityCookedContainer": ["RecipeCode"],
+      "Vintagestory.GameContent.BlockEntityFirepit": ["inputStackCookingTime", "inventory"],
+      "Vintagestory.GameContent.BlockEntityKnappingSurface": ["selectedRecipeId"],
+      "Vintagestory.GameContent.BlockEntityMeal": ["RecipeCode"],
+      "Vintagestory.GameContent.BrowseHistoryElement": ["Page"],
+      "Vintagestory.GameContent.ClayFormingRecipe": [],
+      "Vintagestory.GameContent.CookingRecipe": ["Code", "CooksInto", "Enabled", "Ingredients", "IsFood", "Matches(ItemStack[])", "PerishableProps", "Resolve(IServerWorldAccessor, string)", "Shape"],
+      "Vintagestory.GameContent.CookingRecipeIngredient": ["Code", "MaxQuantity", "MinQuantity", "PortionSizeLitres", "ValidStacks"],
+      "Vintagestory.GameContent.CookingRecipeStack": ["CookedStack"],
+      "Vintagestory.GameContent.GuiDialogHandbook": ["FilterItems(*)", "ReloadPage(*)", "allHandbookPages", "browseHistory", "pageNumberByPageCode"],
+      "Vintagestory.GameContent.GuiHandbookItemStackPage": ["Stack"],
+      "Vintagestory.GameContent.GuiHandbookMealRecipePage": ["Recipe", "cachedIngredientStacks", "cachedNutritionFacts", "isPie", "new(ICoreClientAPI, CookingRecipe, int, bool)"],
+      "Vintagestory.GameContent.GuiHandbookPage": ["Dispose(*)", "PageCode", "PageNumber", "Visible"],
+      "Vintagestory.GameContent.KnappingRecipe": [],
+      "Vintagestory.GameContent.MetalAlloyIngredient": ["MaxRatio", "MinRatio"],
+      "Vintagestory.GameContent.ModSystemSurvivalHandbook": ["CreateCachedMealRecipeStacks(*)", "dialog"],
+      "Vintagestory.GameContent.RecipeRegistrySystem": ["BarrelRecipes", "ClayFormingRecipes", "CookingRecipes", "KnappingRecipes", "MetalAlloys", "RegisterBarrelRecipe(*)", "RegisterClayFormingRecipe(*)", "RegisterCookingRecipe(*)", "RegisterKnappingRecipe(*)", "RegisterMetalAlloy(*)", "RegisterSmithingRecipe(*)", "SmithingRecipes", "api", "loadRecipe(*)"],
+      "Vintagestory.GameContent.SmithingRecipe": ["Code"],
+      "Vintagestory.Server.ServerChunk": ["BlockEntitiesSerialized", "EntitiesSerialized"],
+      "Vintagestory.Server.ServerWorldPlayerData": ["EntityPlayerSerialized", "inventoriesSerialized"],
+      "Vintagestory.ServerMods.RecipeLoader": ["LoadRecipe(*)"]
+    }
+  },
+  {
+    "feature": "Live handbook",
+    "core": false,
+    "files": ["LiveHandbook.cs"],
+    "members": {
+      "Vintagestory.GameContent.BrowseHistoryElement": ["Page"],
+      "Vintagestory.GameContent.GuiDialogHandbook": ["FilterItems(*)", "ReloadPage(*)", "allHandbookPages", "browseHistory", "loadingPagesAsync"],
+      "Vintagestory.GameContent.GuiHandbookTextPage": ["Dispose(*)", "Init(*)", "Text", "pageCode"],
+      "Vintagestory.GameContent.ModSystemSurvivalHandbook": ["dialog"]
+    }
+  },
+  {
+    "feature": "Live patches",
+    "core": false,
+    "files": ["LivePatches.cs"],
+    "members": {
+      "Tavis.PatchDocument": ["ApplyTo(JToken)", "new(Operation[])"],
+      "Tavis.PathNotFoundException": [],
+      "Vintagestory.API.Common.JsonUtil": ["ToObject(*)"],
+      "Vintagestory.ServerMods.NoObf.JsonPatch": ["Condition", "DependsOn", "Enabled", "File", "Op", "Path", "Side", "Value"],
+      "Vintagestory.ServerMods.NoObf.ModJsonPatchLoader": ["ApplyPatches(string)", "CreateOperation(*)", "ProcessSinglePatch(*)", "api"],
+      "Vintagestory.ServerMods.NoObf.PatchCondition": ["IsValue", "When", "useValue"],
+      "Vintagestory.ServerMods.NoObf.PatchModDependence": ["invert", "modid"]
+    }
+  },
+  {
+    "feature": "Agent commands",
+    "core": false,
+    "files": ["AgentApi.cs"],
+    "members": {
+      "Vintagestory.API.Client.GuiComposer": ["interactiveElements"],
+      "Vintagestory.API.Common.IAiTask": ["Id", "Priority", "ProfilerName", "Slot"],
+      "Vintagestory.Client.GuiScreenSingleplayerNewWorld": ["CreateWorld(*)", "OnClickCellLeft(int)", "cells", "wcu"],
+      "Vintagestory.Client.GuiScreenWorldCustomize": ["OnApply(*)", "allInputElements", "categories", "container", "sortedAttributes", "tabs"],
+      "Vintagestory.Client.NoObf.ClientMain": ["ServerInfo", "clientSystems"],
+      "Vintagestory.Client.NoObf.ShaderRegistry": ["shaderPrograms"],
+      "Vintagestory.Client.ScreenManager": ["CurrentScreen", "verifiedMods"],
+      "Vintagestory.Common.ClassRegistryAPI": ["registry"],
+      "Vintagestory.Common.InventoryCraftingGrid": ["FindMatchingRecipe(*)", "MatchingRecipe"],
+      "Vintagestory.GameContent.AiTaskManager": ["ActiveTasksBySlot", "AllTasks"],
+      "Vintagestory.GameContent.AiTaskRegistry": ["TaskTypes"],
+      "Vintagestory.GameContent.BlockEntityBloomery": ["bloomeryInv"],
+      "Vintagestory.GameContent.BlockReinforcement": ["Strength"],
+      "Vintagestory.GameContent.CharacterClass": ["Code", "Enabled", "Gear", "Traits"],
+      "Vintagestory.GameContent.CharacterSystem": ["applyTraitAttributes(*)", "characterClasses", "characterClassesByCode", "setCharacterClass(*)", "traits"],
+      "Vintagestory.GameContent.EntityBehaviorTaskAI": ["TaskManager"],
+      "Vintagestory.GameContent.EntityBehaviorVillagerInv": ["Inventory"],
+      "Vintagestory.GameContent.ModSystemBlockReinforcement": ["GetReinforcment(BlockPos)"],
+      "Vintagestory.GameContent.Trait": ["Attributes", "Code", "Type"],
+      "Vintagestory.Server.ServerPlayer": ["isInInteractionRangeOf(IPlayer, IBlockAccessor, BlockPos, float)"]
+    }
+  },
+  {
+    "feature": "World and weather commands",
+    "core": false,
+    "files": ["AgentApiWorld.cs"],
+    "members": {
+      "Vintagestory.API.Common.RockStrataConfig": ["Variants"],
+      "Vintagestory.API.Common.RockStratum": ["BlockCode", "GenDir", "RockGroup"],
+      "Vintagestory.API.Common.WorldPropertyVariant": ["Code"],
+      "Vintagestory.GameContent.PrecipitationState": ["Level", "Type"],
+      "Vintagestory.GameContent.WeatherEvent": ["config"],
+      "Vintagestory.GameContent.WeatherEventConfig": ["Code", "Name"],
+      "Vintagestory.GameContent.WeatherPattern": ["config"],
+      "Vintagestory.GameContent.WeatherPatternConfig": ["Code", "Name"],
+      "Vintagestory.GameContent.WeatherSimulationRegion": ["CurWeatherEvent", "CurWindPattern", "NewWePattern", "SetWeatherEvent(*)", "SetWeatherPattern(*)", "SetWindPattern(*)", "UpdateWeatherData(*)", "sendState(*)"],
+      "Vintagestory.GameContent.WeatherSystemBase": ["GetPrecipitationState(Vec3d)", "OverridePrecipitation", "WeatherConfigs", "WeatherEventConfigs", "WindConfigs", "autoChangePatterns", "getOrCreateWeatherSimForRegion(int, int)"],
+      "Vintagestory.GameContent.WeatherSystemServer": ["broadCastConfigUpdate(*)"],
+      "Vintagestory.GameContent.WindPattern": ["Strength", "config"],
+      "Vintagestory.GameContent.WindPatternConfig": ["Code", "Name"],
+      "Vintagestory.ServerMods.BlockLayerConfig": ["Blocklayers"],
+      "Vintagestory.ServerMods.DepositVariant": ["Code", "Generator", "TriesPerChunk", "WithOreMap", "fromFile"],
+      "Vintagestory.ServerMods.GenBlockLayers": ["blockLayerConfig"],
+      "Vintagestory.ServerMods.GenDeposits": ["Deposits"],
+      "Vintagestory.ServerMods.GenRockStrataNew": ["strata"],
+      "Vintagestory.ServerMods.GenStructures": ["scfg"],
+      "Vintagestory.ServerMods.GenVegetationAndPatches": ["bpc"],
+      "Vintagestory.ServerMods.NoObf.BlockPatch": ["Chance", "Placement", "blockCodes"],
+      "Vintagestory.ServerMods.NoObf.BlockPatchConfig": ["Patches"],
+      "Vintagestory.ServerMods.NoObf.LandformVariant": ["HexColor", "Weight"],
+      "Vintagestory.ServerMods.NoObf.LandformsWorldProperty": ["LandFormsByIndex"],
+      "Vintagestory.ServerMods.NoiseLandforms": ["landforms"],
+      "Vintagestory.ServerMods.WorldGenStructure": ["Chance", "Code", "Group", "MinGroupDistance", "Name"],
+      "Vintagestory.ServerMods.WorldGenStructureBase": ["Placement", "Schematics"],
+      "Vintagestory.ServerMods.WorldGenStructuresConfig": ["Structures"]
+    }
+  },
+  {
+    "feature": "Game view in the editor",
+    "core": false,
+    "files": ["EnginePatches.cs", "ViewportControl.cs"],
+    "members": {
+      "OpenTK.Windowing.Desktop.NativeWindow": ["CursorState", "MousePosition", "RawMouseInput"],
+      "OpenTK.Windowing.Desktop.NativeWindowSettings": ["StartFocused"],
+      "Vintagestory.API.Client.PerceptionEffects": ["OnBeforeGameRender(*)"],
+      "Vintagestory.API.Common.EntityPlayer": ["AnimManager", "OtherAnimManager"],
+      "Vintagestory.Client.ClientProgram": ["AttemptToOpenWindow(*)"],
+      "Vintagestory.Client.NoObf.ChunkTesselatorManager": ["OnSeperateThreadGameTick(*)"],
+      "Vintagestory.Client.NoObf.ClientMain": ["AllowCameraControl", "AllowCharacterControl", "Height", "KeyboardState", "MainCamera", "MouseGrabbed", "OnFocusChanged(*)", "OnKeyDown(*)", "OnMouseDownRaw(*)", "OnMouseMove(*)", "OnMouseUpRaw(*)", "PerspectiveProjectionMat", "PerspectiveViewMat", "UpdateFreeMouse(*)", "Width", "mouseWorldInteractAnyway", "prevMountAngles"],
+      "Vintagestory.Client.NoObf.ClientPlatformWindows": ["MouseGrabbed"],
+      "Vintagestory.Client.NoObf.ClientSystem": ["game"],
+      "Vintagestory.Client.NoObf.GuiDialogEscapeMenu": ["OnWindowFocusChanged(*)"],
+      "Vintagestory.Client.NoObf.GuiDialogInventory": ["ComposeCreativeInvDialog(*)", "creativeInvDialog"],
+      "Vintagestory.Client.NoObf.PlayerCamera": ["OnBeforeRenderFrame3D(*)", "SetMode(*)", "UpdateCameraPos"],
+      "Vintagestory.Client.NoObf.SystemPlayerControl": ["OnGameTick(*)", "OnKeyDown(*)", "SendServerPackets(EntityControls, EntityControls)", "prevControls"],
+      "Vintagestory.Client.ScreenManager": ["Render(float)"],
+      "Vintagestory.GameContent.EntityPlayerShapeRenderer": ["IsSelf", "ModelMat", "determineRenderMode(*)", "getAboveHeadPosition(*)", "loadModelMatrixForPlayer(*)", "renderMode"],
+      "Vintagestory.GameContent.EntityShapeRenderer": ["getAboveHeadPosition(*)", "loadModelMatrix(*)"]
+    }
+  },
+  {
+    "feature": "Server compatibility check",
+    "core": false,
+    "files": ["CompatibilityObserver.cs"],
+    "members": {
+      "Vintagestory.Common.ClassRegistryAPI": ["registry"],
+      "Vintagestory.Common.ModLoader": ["TryRunModPhase(*)"],
+      "Vintagestory.Server.ServerMain": ["Process(*)", "RunPhase"]
+    }
+  },
+  {
+    "feature": "Names of content from missing mods",
+    "core": false,
+    "files": ["EnginePatches.cs"],
+    "members": {
+      "Vintagestory.Server.ServerSystemBlockIdRemapper": ["RemapBlocks(*)"],
+      "Vintagestory.Server.ServerSystemItemIdRemapper": ["RemapItems(*)"]
+    }
+  },
+  {
+    "feature": "Disconnect reason",
+    "core": false,
+    "files": ["EnginePatches.cs"],
+    "members": {
+      "GuiScreen": [],
+      "Vintagestory.Client.GuiScreenDisconnected": ["new(string, ScreenManager, GuiScreen, string)"]
+    }
+  },
+  {
+    "feature": "Creatures that cannot start",
+    "core": false,
+    "files": ["LeftOutCreatures.cs"],
+    "members": {
+      "Vintagestory.Client.NoObf.ClientSystemEntities": ["entityFromPacket(*)"],
+      "Vintagestory.Client.NoObf.ClientSystemEntities+<>c__DisplayClass8_0": ["<HandleEntityLoadedPacket>b__0(*)"]
+    }
+  },
+  {
+    "feature": "Starting the game",
+    "core": true,
+    "files": ["GameStart.cs"],
+    "members": {
+      "VSPlatform.XPlatImpl": ["ShowMessageBox(*)"],
+      "Vintagestory.Client.ClientProgram": ["AttemptToOpenWindow(*)", "Start(*)"],
+      "Vintagestory.Client.NoObf.ClientPlatformWindows": ["SetDirectMouseMode(*)"],
+      "Vintagestory.Client.UriHandler": ["StartPipeServer(*)", "TryConnectClientPipe(*)"],
+      "Vintagestory.ClientNative.CrashReporter": ["launchCrashReporterGui", "new(EnumAppSide)"]
+    }
+  }
+]

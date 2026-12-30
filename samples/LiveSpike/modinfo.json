@@ -1,0 +1,8 @@
+{
+  "type": "code",
+  "modid": "livespike",
+  "name": "LiveSpike, the sample mod of ModWerks",
+  "version": "0.0.1",
+  "side": "Universal",
+  "dependencies": { "game": "1.22.0" }
+}
