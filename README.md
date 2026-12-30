@@ -1,5 +1,7 @@
 # ModWerks
 
+![ModWerks: live mod editor, hot reload, 3D tools](banner.jpg)
+
 **Change your Vintage Story mod, press save, and see it in the game half a second later.**
 
 Making a mod for [Vintage Story](https://www.vintagestory.at) means closing the game, starting it, loading the world and
@@ -12,12 +14,13 @@ blocks, items, creatures, recipes, textures or sounds, and the running game has 
 
 **The first download is on its way.** It comes here as soon as it has passed every test.
 
-1. Download the newest ZIP from [Releases](../../releases) and unpack it into a folder of its own. Each release says what is new.
+1. Go to [Releases](../../releases), download the file whose name begins with `ModWerks-` and ends with `win-x64.zip`, and unpack it
+   into a folder of its own. ("Source code" there is added by GitHub and holds only this page.)
 2. Double-click **Start ModWerks**, then press **Play**.
 
 It needs Windows 10 or 11, and Vintage Story 1.22.7 or 1.22.8, started once so that you are signed in. Everything else is in the
-download. Two things need a free program more: breakpoints and completion in a code editor need the .NET 10 SDK, and
-creatures from 3D files need Blender. Windows may warn you, because the program has no paid signature: choose **More info**,
+download. Some things need a free program more: breakpoints and completion in a code editor need the .NET 10 SDK, and
+creatures from 3D files need Blender. Breakpoints in Windsurf, Cursor and Antigravity also need netcoredbg. Windows may warn you, because the program has no paid signature: choose **More info**,
 then **Run anyway**.
 
 **Your own worlds, mods and settings stay as they are.** The editor plays in test worlds of its own, in its folder `run`.
